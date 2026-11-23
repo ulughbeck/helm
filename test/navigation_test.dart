@@ -28,19 +28,19 @@ enum R with Routable {
 
   @override
   Widget builder(Map<String, String> pathParams, Map<String, String> queryParams) => switch (this) {
-        home => const _Home(),
-        settings => const _Screen('Settings'),
-        products => const _Screen('Products'),
-        product => _Screen('Product ${pathParams['pid']}'),
-        map => _Screen('Map ${pathParams['lat']} ${pathParams['lng']}'),
-        login => const _Login(),
-        account => const _Screen('Account'),
-        about => const _Screen('About'),
-        confirm => const AlertDialog(title: Text('Confirm?')),
-        share => const Material(child: SizedBox(height: 200, child: Text('Share sheet'))),
-        locked => const PopScope(canPop: false, child: _Screen('Locked')),
-        notFound => const _Screen('Not found'),
-      };
+    home => const _Home(),
+    settings => const _Screen('Settings'),
+    products => const _Screen('Products'),
+    product => _Screen('Product ${pathParams['pid']}'),
+    map => _Screen('Map ${pathParams['lat']} ${pathParams['lng']}'),
+    login => const _Login(),
+    account => const _Screen('Account'),
+    about => const _Screen('About'),
+    confirm => const AlertDialog(title: Text('Confirm?')),
+    share => const Material(child: SizedBox(height: 200, child: Text('Share sheet'))),
+    locked => const PopScope(canPop: false, child: _Screen('Locked')),
+    notFound => const _Screen('Not found'),
+  };
 }
 
 class _Screen extends StatelessWidget {
@@ -56,16 +56,18 @@ class _Home extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Home')),
-        body: Column(children: [
-          TextButton(onPressed: () => HelmRouter.push(context, R.settings), child: const Text('Open settings')),
-          TextButton(
-            onPressed: () => HelmRouter.push(context, R.product, pathParams: {'pid': '7'}),
-            child: const Text('Open product 7'),
-          ),
-          TextButton(onPressed: () => HelmRouter.push(context, R.confirm), child: const Text('Open confirm')),
-        ]),
-      );
+    appBar: AppBar(title: const Text('Home')),
+    body: Column(
+      children: [
+        TextButton(onPressed: () => HelmRouter.push(context, R.settings), child: const Text('Open settings')),
+        TextButton(
+          onPressed: () => HelmRouter.push(context, R.product, pathParams: {'pid': '7'}),
+          child: const Text('Open product 7'),
+        ),
+        TextButton(onPressed: () => HelmRouter.push(context, R.confirm), child: const Text('Open confirm')),
+      ],
+    ),
+  );
 }
 
 class _Login extends StatelessWidget {
@@ -77,9 +79,9 @@ class _Login extends StatelessWidget {
 
 /// Page names of each onstage Navigator, root first.
 List<List<String?>> _navigators(WidgetTester tester) => [
-      for (final navigator in tester.widgetList<Navigator>(find.byType(Navigator)))
-        [for (final page in navigator.pages) page.name],
-    ];
+  for (final navigator in tester.widgetList<Navigator>(find.byType(Navigator)))
+    [for (final page in navigator.pages) page.name],
+];
 
 NavigationState _stateOf(HelmRouter router) => router.delegate.currentConfiguration;
 String _url(HelmRouter router) => router.delegate.currentUri.toString();
@@ -109,12 +111,10 @@ Future<void> _deepLink(WidgetTester tester, String location) async {
 }
 
 class _Route with Routable {
-  _Route(this.path, this._build, {this.transitionDelegate});
+  _Route(this.path, this._build);
 
   @override
   final String path;
-  @override
-  final TransitionDelegate<Object?>? transitionDelegate;
   final Widget Function(Map<String, String> pathParams, Map<String, String> queryParams) _build;
 
   @override
@@ -154,7 +154,7 @@ Future<HelmRouter> _pump(
   return router;
 }
 
-class _CountingDelegate extends DefaultTransitionDelegate<Object?> {
+class _NoAnimationDelegate extends TransitionDelegate<Object?> {
   int calls = 0;
 
   @override
@@ -164,11 +164,24 @@ class _CountingDelegate extends DefaultTransitionDelegate<Object?> {
     required Map<RouteTransitionRecord?, List<RouteTransitionRecord>> pageRouteToPagelessRoutes,
   }) {
     calls++;
-    return super.resolve(
-      newPageRouteHistory: newPageRouteHistory,
-      locationToExitingPageRoute: locationToExitingPageRoute,
-      pageRouteToPagelessRoutes: pageRouteToPagelessRoutes,
-    );
+    final results = <RouteTransitionRecord>[];
+    for (final pageRoute in newPageRouteHistory) {
+      if (pageRoute.isWaitingForEnteringDecision) pageRoute.markForAdd();
+      results.add(pageRoute);
+    }
+    for (final exiting in locationToExitingPageRoute.values) {
+      if (exiting.isWaitingForExitingDecision) {
+        exiting.markForComplete(null);
+        final pageless = pageRouteToPagelessRoutes[exiting];
+        if (pageless != null) {
+          for (final route in pageless) {
+            if (route.isWaitingForExitingDecision) route.markForComplete(null);
+          }
+        }
+      }
+      results.add(exiting);
+    }
+    return results;
   }
 }
 
@@ -196,9 +209,9 @@ class _CounterState extends State<_Counter> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: Text('Count: $count')),
-        body: TextButton(onPressed: () => setState(() => count++), child: const Text('Increment')),
-      );
+    appBar: AppBar(title: Text('Count: $count')),
+    body: TextButton(onPressed: () => setState(() => count++), child: const Text('Increment')),
+  );
 }
 
 class _RestorableApp extends StatefulWidget {
@@ -224,13 +237,7 @@ class _RestorableAppState extends State<_RestorableApp> {
 
 void main() {
   group('cold start deep links', () {
-    final cases = <({
-      String name,
-      String url,
-      NavigationState Function() tree,
-      String expectedUrl,
-      String text,
-    })>[
+    final cases = <({String name, String url, NavigationState Function() tree, String expectedUrl, String text})>[
       (name: 'root', url: '/', tree: () => [R.home.page()], expectedUrl: '/', text: 'Home'),
       (name: 'leading slashes normalize', url: '///', tree: () => [R.home.page()], expectedUrl: '/', text: 'Home'),
       (
@@ -286,10 +293,10 @@ void main() {
         name: 'query params reach every page',
         url: '/products/1?utm=x',
         tree: () => [
-              R.home.page(),
-              R.products.page(queryParams: {'utm': 'x'}),
-              R.product.page(pathParams: {'pid': '1'}, queryParams: {'utm': 'x'}),
-            ],
+          R.home.page(),
+          R.products.page(queryParams: {'utm': 'x'}),
+          R.product.page(pathParams: {'pid': '1'}, queryParams: {'utm': 'x'}),
+        ],
         expectedUrl: '/products/1?utm=x',
         text: 'Product 1',
       ),
@@ -297,10 +304,10 @@ void main() {
         name: 'parent pages are added from the URL',
         url: '/products/1',
         tree: () => [
-              R.home.page(),
-              R.products.page(),
-              R.product.page(pathParams: {'pid': '1'})
-            ],
+          R.home.page(),
+          R.products.page(),
+          R.product.page(pathParams: {'pid': '1'}),
+        ],
         expectedUrl: '/products/1',
         text: 'Product 1',
       ),
@@ -308,10 +315,10 @@ void main() {
         name: 'percent-encoded path param is decoded',
         url: '/products/a%20b',
         tree: () => [
-              R.home.page(),
-              R.products.page(),
-              R.product.page(pathParams: {'pid': 'a b'})
-            ],
+          R.home.page(),
+          R.products.page(),
+          R.product.page(pathParams: {'pid': 'a b'}),
+        ],
         expectedUrl: '/products/a%20b',
         text: 'Product a b',
       ),
@@ -319,10 +326,10 @@ void main() {
         name: 'sequence param makes one page per segment',
         url: '/products/1/2/3',
         tree: () => [
-              R.home.page(),
-              R.products.page(),
-              for (final id in ['1', '2', '3']) R.product.page(pathParams: {'pid': id}),
-            ],
+          R.home.page(),
+          R.products.page(),
+          for (final id in ['1', '2', '3']) R.product.page(pathParams: {'pid': id}),
+        ],
         expectedUrl: '/products/1/2/3',
         text: 'Product 3',
       ),
@@ -330,12 +337,12 @@ void main() {
         name: '"~" ends a sequence before another route',
         url: '/products/1/2/~/settings',
         tree: () => [
-              R.home.page(),
-              R.products.page(),
-              R.product.page(pathParams: {'pid': '1'}),
-              R.product.page(pathParams: {'pid': '2'}),
-              R.settings.page(),
-            ],
+          R.home.page(),
+          R.products.page(),
+          R.product.page(pathParams: {'pid': '1'}),
+          R.product.page(pathParams: {'pid': '2'}),
+          R.settings.page(),
+        ],
         expectedUrl: '/products/1/2/~/settings',
         text: 'Settings',
       ),
@@ -343,9 +350,9 @@ void main() {
         name: 'pattern segment fills two params',
         url: '/map/@41.3,69.2',
         tree: () => [
-              R.home.page(),
-              R.map.page(pathParams: {'lat': '41.3', 'lng': '69.2'})
-            ],
+          R.home.page(),
+          R.map.page(pathParams: {'lat': '41.3', 'lng': '69.2'}),
+        ],
         expectedUrl: '/map/@41.3,69.2',
         text: 'Map 41.3 69.2',
       ),
@@ -411,8 +418,9 @@ void main() {
 
   group('guards', () {
     testWidgets('a guard chain runs in order', (tester) async {
-      NavigationState rename(NavigationState pages, R from, R to) =>
-          [for (final page in pages) page.route == from ? to.page() : page];
+      NavigationState rename(NavigationState pages, R from, R to) => [
+        for (final page in pages) page.route == from ? to.page() : page,
+      ];
       NavigationState settingsToAccount(NavigationState pages) => rename(pages, R.settings, R.account);
       NavigationState accountToLogin(NavigationState pages) => rename(pages, R.account, R.login);
 
@@ -471,8 +479,13 @@ void main() {
 
       testWidgets('logout redirects at once, without a frame of the old state', (tester) async {
         loggedIn.value = true;
-        final router =
-            await _pump(tester, R.values, url: '/account', guards: [authGuard, ..._guards], refresh: loggedIn);
+        final router = await _pump(
+          tester,
+          R.values,
+          url: '/account',
+          guards: [authGuard, ..._guards],
+          refresh: loggedIn,
+        );
         expect(find.text('Account'), findsOneWidget);
         var notifications = 0;
         router.delegate.addListener(() => notifications++);
@@ -487,8 +500,13 @@ void main() {
       });
 
       testWidgets('a refresh that changes nothing does not notify', (tester) async {
-        final router =
-            await _pump(tester, R.values, url: '/settings', guards: [authGuard, ..._guards], refresh: loggedIn);
+        final router = await _pump(
+          tester,
+          R.values,
+          url: '/settings',
+          guards: [authGuard, ..._guards],
+          refresh: loggedIn,
+        );
         var notifications = 0;
         router.delegate.addListener(() => notifications++);
 
@@ -527,7 +545,7 @@ void main() {
       expect(_stateOf(router), [
         R.home.page(),
         R.products.page(),
-        R.product.page(pathParams: {'pid': '7'})
+        R.product.page(pathParams: {'pid': '7'}),
       ]);
       expect(_url(router), '/products/7');
       expect(_navigators(tester), [
@@ -544,7 +562,7 @@ void main() {
       expect(_stateOf(router), [
         R.home.page(),
         R.products.page(),
-        R.product.page(pathParams: {'pid': '1'})
+        R.product.page(pathParams: {'pid': '1'}),
       ]);
     });
 
@@ -675,7 +693,7 @@ void main() {
 
       expect(_stateOf(router), [
         R.home.page(),
-        R.map.page(pathParams: {'lat': '1', 'lng': '2'}, queryParams: {'z': '3'})
+        R.map.page(pathParams: {'lat': '1', 'lng': '2'}, queryParams: {'z': '3'}),
       ]);
       expect(_url(router), '/map/@1,2?z=3');
       expect(find.text('Map 1 2'), findsOneWidget);
@@ -707,10 +725,85 @@ void main() {
       expect(_url(router), '/settings?a=1');
     });
 
+    testWidgets('currentQueryParams lets child pages override parent query params', (tester) async {
+      final router = await _pump(tester, R.values, guards: _guards);
+      router.delegate.change(
+        (_) => [
+          R.home.page(
+            queryParams: const {'tab': 'parent', 'keep': '1'},
+            children: [
+              R.settings.page(queryParams: const {'tab': 'child'}),
+            ],
+          ),
+        ],
+      );
+      await tester.pumpAndSettle();
+
+      expect(router.delegate.currentQueryParams, {'tab': 'child', 'keep': '1'});
+    });
+
+    testWidgets('HelmRouter.dispose detaches refresh listener', (tester) async {
+      final refresh = ChangeNotifier();
+      var guardRuns = 0;
+      final router = HelmRouter(
+        routes: R.values,
+        refresh: refresh,
+        guards: [
+          (pages) {
+            guardRuns++;
+            return pages;
+          },
+        ],
+        enableLogs: false,
+      );
+      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+      await tester.pumpAndSettle();
+      final runsBeforeDispose = guardRuns;
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      router.dispose();
+      router.dispose(); // idempotent
+      // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
+      refresh.notifyListeners();
+
+      expect(guardRuns, runsBeforeDispose);
+      refresh.dispose();
+    });
+
+    testWidgets('HelmRouterDelegate instance navigation methods work without BuildContext', (tester) async {
+      final router = await _pump(tester, R.values, guards: _guards);
+      final delegate = router.delegate;
+
+      delegate.push(R.product, pathParams: {'pid': '7'}, queryParams: {'tab': 'info'}, key: const ValueKey('p7'));
+      await tester.pumpAndSettle();
+      expect(_stateOf(router).map((p) => p.name), ['/', '/products', '/products/7']);
+      expect(_stateOf(router).last.key, const ValueKey('p7'));
+      expect(_url(router), '/products/7?tab=info');
+
+      delegate.changeQueryParams(queryParams: {'tab': 'reviews', 'sort': 'top'});
+      await tester.pumpAndSettle();
+      expect(delegate.currentQueryParams, {'tab': 'reviews', 'sort': 'top'});
+
+      expect(await delegate.pop(), isTrue);
+      await tester.pumpAndSettle();
+      expect(_stateOf(router).map((p) => p.name), ['/', '/products']);
+
+      delegate.replaceWithRoute(R.settings, queryParams: {'s': '1'}, key: const ValueKey('set'));
+      await tester.pumpAndSettle();
+      expect(_stateOf(router).map((p) => p.name), ['/', '/settings']);
+      expect(_stateOf(router).last.key, const ValueKey('set'));
+
+      delegate.replaceAll([R.home.page(), R.account.page()]);
+      await tester.pumpAndSettle();
+      expect(_stateOf(router).map((p) => p.name), ['/', '/account']);
+
+      delegate.popUntilRoot();
+      await tester.pumpAndSettle();
+      expect(_stateOf(router).map((p) => p.name), ['/']);
+    });
+
     testWidgets('changeQueryParams rebuilds screens that read query params', (tester) async {
-      final routes = [
-        _Route('/', (_, query) => Scaffold(appBar: AppBar(title: Text('Query $query')))),
-      ];
+      final routes = [_Route('/', (_, query) => Scaffold(appBar: AppBar(title: Text('Query $query'))))];
       await _pump(tester, routes);
       expect(find.text('Query {}'), findsOneWidget);
 
@@ -738,7 +831,11 @@ void main() {
 
     testWidgets('delegateOf outside a HelmRouter throws a FlutterError', (tester) async {
       late BuildContext context;
-      await tester.pumpWidget(MaterialApp(home: Builder(builder: (c) => SizedBox(key: ValueKey(context = c)))));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(builder: (c) => SizedBox(key: ValueKey(context = c))),
+        ),
+      );
 
       expect(() => HelmRouter.delegateOf(context), throwsFlutterError);
     });
@@ -843,7 +940,10 @@ void main() {
       final router = await _pump(tester, R.values, url: '/settings', guards: _guards);
       final before = _stateOf(router);
 
-      showDialog<void>(context: _ctx(tester), builder: (_) => const AlertDialog(title: Text('Pageless')));
+      showDialog<void>(
+        context: _ctx(tester),
+        builder: (_) => const AlertDialog(title: Text('Pageless')),
+      );
       await tester.pumpAndSettle();
       expect(find.text('Pageless'), findsOneWidget);
       expect(_stateOf(router), before);
@@ -869,8 +969,8 @@ void main() {
 
   group('widget state', () {
     final routes = [
-      _Route('/', (_, __) => const _Counter()),
-      _Route('/other', (_, __) => const Scaffold(body: Text('Other'))),
+      _Route('/', (_, _) => const _Counter()),
+      _Route('/other', (_, _) => const Scaffold(body: Text('Other'))),
     ];
 
     testWidgets('a lower page keeps its State while another page is pushed and popped', (tester) async {
@@ -914,27 +1014,24 @@ void main() {
   });
 
   group('transition delegates', () {
-    testWidgets('a route delegate runs when its route is on top, the default one otherwise', (tester) async {
-      final fallback = _CountingDelegate();
-      final own = _CountingDelegate();
-      final home = _Route('/', (_, __) => const Scaffold(body: Text('Home')));
-      final special = _Route('/special', (_, __) => const Scaffold(body: Text('Special')), transitionDelegate: own);
-      final plain = _Route('/plain', (_, __) => const Scaffold(body: Text('Plain')));
-      await _pump(tester, [home, special, plain], defaultTransitionDelegate: fallback);
-      expect(own.calls, 0);
-      final fallbackBefore = fallback.calls;
+    testWidgets('defaultTransitionDelegate controls declarative push and removal', (tester) async {
+      final instant = _NoAnimationDelegate();
+      final home = _Route('/', (_, _) => const Scaffold(body: Text('Home')));
+      final detail = _Route('/detail', (_, _) => const Scaffold(body: Text('Detail')));
+      final router = await _pump(tester, [home, detail], defaultTransitionDelegate: instant);
+      final callsBeforePush = instant.calls;
 
-      HelmRouter.push(_ctx(tester), special);
-      await tester.pumpAndSettle();
-      expect(own.calls, greaterThan(0));
-      expect(fallback.calls, fallbackBefore);
+      HelmRouter.push(_ctx(tester), detail);
+      await tester.pump();
+      expect(instant.calls, greaterThan(callsBeforePush));
+      expect(find.text('Detail'), findsOneWidget);
 
-      final ownBefore = own.calls;
-      HelmRouter.push(_ctx(tester), plain);
-      await tester.pumpAndSettle();
-      expect(own.calls, ownBefore);
-      expect(fallback.calls, greaterThan(fallbackBefore));
-      expect(find.text('Plain'), findsOneWidget);
+      final callsBeforeRemove = instant.calls;
+      router.delegate.change((pages) => [pages.first]);
+      await tester.pump();
+      expect(instant.calls, greaterThan(callsBeforeRemove));
+      expect(find.text('Detail'), findsNothing);
+      expect(find.text('Home'), findsOneWidget);
     });
   });
 
@@ -965,20 +1062,25 @@ void main() {
   group('route validation', () {
     final invalid = <String, List<Routable> Function()>{
       'empty route list': () => [],
-      'empty path': () => [_Route('', (_, __) => const SizedBox())],
-      'path without a leading slash': () => [_Route('a', (_, __) => const SizedBox())],
-      'whitespace in a path': () => [_Route('/a b', (_, __) => const SizedBox())],
-      'empty segment': () => [_Route('/a//b', (_, __) => const SizedBox())],
-      '"!" in a path': () => [_Route('/a!', (_, __) => const SizedBox())],
-      '"~" in a path': () => [_Route('/~', (_, __) => const SizedBox())],
+      'empty path': () => [_Route('', (_, _) => const SizedBox())],
+      'path without a leading slash': () => [_Route('a', (_, _) => const SizedBox())],
+      'whitespace in a path': () => [_Route('/a b', (_, _) => const SizedBox())],
+      'empty segment': () => [_Route('/a//b', (_, _) => const SizedBox())],
+      '"!" in a path': () => [_Route('/a!', (_, _) => const SizedBox())],
+      '"~" in a path': () => [_Route('/~', (_, _) => const SizedBox())],
       'same shape with different param names': () => [
-            _Route('/a/{x}', (_, __) => const SizedBox()),
-            _Route('/a/{y}', (_, __) => const SizedBox()),
-          ],
-      'same path twice': () => [
-            _Route('/a', (_, __) => const SizedBox()),
-            _Route('/a', (_, __) => const SizedBox()),
-          ],
+        _Route('/a/{x}', (_, _) => const SizedBox()),
+        _Route('/a/{y}', (_, _) => const SizedBox()),
+      ],
+      'param route colliding with arbitrary param route': () => [
+        _Route('/a/{x}', (_, _) => const SizedBox()),
+        _Route('/a/{x+}', (_, _) => const SizedBox()),
+      ],
+      'trailing slash colliding with path': () => [
+        _Route('/a', (_, _) => const SizedBox()),
+        _Route('/a/', (_, _) => const SizedBox()),
+      ],
+      'same path twice': () => [_Route('/a', (_, _) => const SizedBox()), _Route('/a', (_, _) => const SizedBox())],
     };
 
     invalid.forEach((name, routes) {
@@ -988,16 +1090,14 @@ void main() {
       });
     });
 
-    test('accepts a static route next to a param route and a sequence route', () {
+    test('accepts a static route next to a param route', () {
       TestWidgetsFlutterBinding.ensureInitialized();
-      expect(
-        () => HelmRouter(routes: [
-          _Route('/a/b', (_, __) => const SizedBox()),
-          _Route('/a/{x}', (_, __) => const SizedBox()),
-          _Route('/a/{x+}', (_, __) => const SizedBox()),
-        ], enableLogs: false),
-        returnsNormally,
-      );
+      final staticRoute = _Route('/a/b', (_, _) => const SizedBox());
+      final paramRoute = _Route('/a/{x}', (_, _) => const SizedBox());
+      final router = HelmRouter(routes: [staticRoute, paramRoute], enableLogs: false);
+      expect(router.delegate.routeParser.parseUri(Uri.parse('/a/b')).single.route, staticRoute);
+      expect(router.delegate.routeParser.parseUri(Uri.parse('/a/c')).single.route, paramRoute);
+      router.dispose();
     });
   });
 

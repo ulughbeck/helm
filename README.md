@@ -95,6 +95,12 @@ class _AppState extends State<App> {
   }
 
   @override
+  void dispose() {
+    router.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) => MaterialApp.router(
         restorationScopeId: 'app',
         routerConfig: router,
@@ -135,13 +141,12 @@ Routes are simple Dart enums or classes that mix in `Routable`. They describe wh
 ```dart
 mixin Routable {
   String get path; // Must start with '/'
-  PageType get pageType; // material, cupertino, dialog, bottomSheet
-  TransitionDelegate<Object?>? get transitionDelegate; // optional per-route transition
+  PageType get pageType; // material, cupertino, dialog, bottomSheet, or PageType.custom(...)
   Widget builder(Map<String, String> pathParams, Map<String, String> queryParams);
 }
 ```
 
-Helm validates every route path as soon as you create the router (in debug mode):
+Helm validates every route path as soon as you create the router:
 
 - The route list cannot be empty.
 - Paths must begin with `/`.
@@ -158,8 +163,9 @@ When you call `route.page(...)`, Helm creates a `HelmPage`. A `HelmPage` is an i
 - `pathParams` and `queryParams`: unmodifiable maps.
 - `children`: the nested stack of the page. `null` means the page has no nested stack yet.
 - `name`: the route path with the path params filled in, e.g. `/products/123`.
+- `key`: optional `LocalKey` used as the Flutter page identity (scoped to `route`).
 
-Two pages with the same route, params, and children are equal. Use `copyWith(pathParams:, queryParams:)` and `withChildren(...)` to get changed copies.
+Two pages with the same route, params, children, and key are equal. Use `copyWith(pathParams:, queryParams:)` and `withChildren(...)` to get changed copies.
 
 ```dart
 final page = Routes.product.page(
@@ -398,6 +404,8 @@ HelmRouter.replaceWithRoute(context, Routes.home);
 HelmRouter.popUntilRoot(context);
 ```
 
+All of these helpers (and `changeQueryParams`) are also available directly on `router.delegate` (`HelmRouterDelegate`) when navigating without a `BuildContext`, for example from a service, controller, or notification handler.
+
 `push` adds the new page to the deepest active stack. Set `rootNavigator: true` to add it to the root stack, for example to show a dialog above all tabs.
 
 `push` adds parent routes only when the target stack does not already have them. For `/products/{pid}`, Helm adds `/products` first when it is missing. Parent pages get their param values by position in the path.
@@ -454,6 +462,22 @@ final path = state.deepestPath;
 
 `removeAllByRoute` removes from the deepest active stack by default. With `recursive: true` it removes from every stack.
 
+### Page keys
+
+Helm gives each Flutter page a key from its route, its name (the path with params), and how many pages with that name are below it in the stack. A page with the same key keeps its route and widget state, also when only its query params change.
+
+Two pages with the same name in one stack get keys by position. If you remove the lower one, the upper one takes its key, and with it the route and widget state of the removed page. Give such pages their own `key` via `route.page(key: ...)`, `HelmRouter.push(..., key: ...)`, or `HelmRouter.replaceWithRoute(..., key: ...)`:
+
+```dart
+router.delegate.change((_) => [
+  Routes.home.page(),
+  Routes.search.page(key: const ValueKey('first')),
+  Routes.search.page(key: const ValueKey('second')),
+]);
+```
+
+Keys are scoped to their route, must be unique per route within each stack, and are part of page equality. URLs do not hold keys, so pages parsed from a URL have a null key; `setNewRoutePath` preserves existing keys for matching pages in the current stack (so browser back/forward and same-URL deep links keep their state), while a fresh start or restoration uses default keys.
+
 ## Nested navigation
 
 Helm represents a nested stack as the `children` of a page. The screen of the page shows it with `NestedNavigator` or `NestedTabsNavigator`. When the nested stack is empty, the widget adds its first page after the first frame. It replaces the current browser history entry, so this adds no extra entry.
@@ -497,6 +521,7 @@ NestedTabsNavigator(
 Behavior:
 
 - Each tab maintains its own stack. The first page of the nested stack selects the tab.
+- A nested stack always starts with a tab. If its first page is not a tab, for example after the deep link `/home/!post/1`, Helm adds the initial tab below it and updates the URL. Back from that page then goes to the tab.
 - `initialTab` or `initialState` sets the first stack. Without both, the first tab is used.
 - Visited tabs stay mounted in an `IndexedStack`, so widget state such as scroll position and form input is preserved.
 - `cacheTabState` (default `true`) keeps the stack and widget state of a tab when you select another tab. With `false`, Helm drops them.
@@ -539,23 +564,48 @@ HelmRouter(
 
 ## Transitions
 
-Set a global default transition delegate or override per route. Both take a Flutter `TransitionDelegate`:
+To customize how a route animates (including no animation on both push and back) or to use another Flutter route, give it `PageType.custom` with a route builder:
 
 ```dart
-HelmRouter(
-  routes: Routes.values,
-  defaultTransitionDelegate: const NoAnimationTransitionDelegate(),
-)
-
 enum Routes with Routable {
-  details;
+  home('/'),
+  settings('/settings', PageType.custom(slideUpRoute));
+
+  const Routes(this.path, [this.pageType = PageType.material]);
 
   @override
-  TransitionDelegate<Object?>? get transitionDelegate => const NoAnimationTransitionDelegate();
+  final String path;
+  @override
+  final PageType pageType;
+
+  @override
+  Widget builder(Map<String, String> pathParams, Map<String, String> queryParams) => switch (this) {
+        Routes.home => const HomeScreen(),
+        Routes.settings => const SettingsScreen(),
+      };
 }
+
+Route<Object?> slideUpRoute(BuildContext context, RouteSettings settings, WidgetBuilder buildChild) =>
+    PageRouteBuilder(
+      settings: settings,
+      pageBuilder: (context, _, _) => buildChild(context),
+      transitionsBuilder: (_, animation, _, child) => SlideTransition(
+        position: Tween(begin: const Offset(0, 1), end: Offset.zero).animate(animation),
+        child: child,
+      ),
+    );
 ```
 
-The example app has `NoAnimationTransitionDelegate`. To change the animation of all pages, use `ThemeData.pageTransitionsTheme`.
+Helm owns the page: its key, name, and arguments. The route builder must:
+
+- give the route `settings`, so Helm can match the route to its page,
+- call `buildChild` when the route builds, not in the route builder, so a page that updates in place shows its new content.
+
+Use a top-level or static function for `PageType.custom(...)` (or store the `PageType` in a field) rather than creating a new closure on every access. A route whose `pageType` changes gets a new Flutter route.
+
+`PageType.custom` can also customize dialogs and bottom sheets, for example to pass `barrierDismissible: false`, `showDragHandle: true`, or `useSafeArea: true`.
+
+To change the animation of all pages, use `ThemeData.pageTransitionsTheme`. You can also pass a Flutter `TransitionDelegate` to `HelmRouter(defaultTransitionDelegate: ...)`, `NestedNavigator(transitionDelegate: ...)`, or `NestedTabsNavigator(transitionDelegate: ...)` to control how declarative page transitions resolve on that navigator.
 
 ## Logging
 

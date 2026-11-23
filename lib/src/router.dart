@@ -18,7 +18,7 @@ class HelmRouter extends RouterConfig<NavigationState> {
     bool enableLogs = kDebugMode,
     bool logNavigationStack = false,
   }) {
-    assert(_validateRoutes(routes));
+    _validateRoutes(routes);
 
     final routeParser = HelmRouteParser(
       routes,
@@ -40,19 +40,33 @@ class HelmRouter extends RouterConfig<NavigationState> {
     );
   }
 
-  const HelmRouter._({
+  HelmRouter._({
     required this.delegate,
     required HelmRouteInformationParser super.routeInformationParser,
     required BackButtonDispatcher super.backButtonDispatcher,
-    required RouteInformationProvider super.routeInformationProvider,
-  }) : super(routerDelegate: delegate);
+    required HelmRouteInformationProvider routeInformationProvider,
+  }) : _routeInformationProvider = routeInformationProvider,
+       super(routerDelegate: delegate, routeInformationProvider: routeInformationProvider);
 
   final HelmRouterDelegate delegate;
+  final HelmRouteInformationProvider _routeInformationProvider;
+  bool _disposed = false;
+
+  /// Disposes the router's delegate and route information provider.
+  ///
+  /// Call this when the widget that created the [HelmRouter] is disposed, especially when
+  /// a `refresh` listenable is passed. Safe to call more than once.
+  void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    delegate.dispose();
+    _routeInformationProvider.dispose();
+  }
 
   static HelmRouterDelegate delegateOf(BuildContext context) => switch (Router.of(context).routerDelegate) {
-        final HelmRouterDelegate delegate => delegate,
-        _ => throw FlutterError('HelmRouter.delegateOf() was called with a context that is not inside a HelmRouter.'),
-      };
+    final HelmRouterDelegate delegate => delegate,
+    _ => throw FlutterError('HelmRouter.delegateOf() was called with a context that is not inside a HelmRouter.'),
+  };
 
   // STATE
 
@@ -74,13 +88,8 @@ class HelmRouter extends RouterConfig<NavigationState> {
   static void change(BuildContext context, NavigationGuard fn) => delegateOf(context).change(fn);
 
   /// Sets query params on all pages. An empty value removes the key.
-  static void changeQueryParams(BuildContext context, {required Map<String, String> queryParams}) => change(
-      context,
-      (pages) => pages.mapPages((page) {
-            final updated = {...page.queryParams};
-            queryParams.forEach((key, value) => value.isEmpty ? updated.remove(key) : updated[key] = value);
-            return mapEquals(updated, page.queryParams) ? page : page.copyWith(queryParams: updated);
-          }));
+  static void changeQueryParams(BuildContext context, {required Map<String, String> queryParams}) =>
+      delegateOf(context).changeQueryParams(queryParams: queryParams);
 
   /// Pushes [route] on the deepest active stack, or on the root stack when [rootNavigator] is true.
   ///
@@ -91,39 +100,27 @@ class HelmRouter extends RouterConfig<NavigationState> {
     Routable route, {
     Map<String, String> pathParams = const <String, String>{},
     Map<String, String> queryParams = const <String, String>{},
+    LocalKey? key,
     bool rootNavigator = false,
-  }) {
-    final delegate = delegateOf(context);
-    delegate.change((pages) {
-      final query = {...delegate.currentQueryParams, ...queryParams};
-      final page = route.page(pathParams: pathParams, queryParams: query);
-      return pages.updateAt(rootNavigator ? const [] : pages.deepestPath, (stack) {
-        if (route.isArbitrary && stack.lastOrNull?.route == route) return [...stack, page];
-        final names = {for (final p in stack) p.name};
-        final parents = delegate.routeParser.parentPagesFor(route, pathParams: pathParams, queryParams: query);
-        return [...stack, ...parents.where((p) => !names.contains(p.name)), page];
-      });
-    });
-  }
+  }) =>
+      delegateOf(context)
+          .push(route, pathParams: pathParams, queryParams: queryParams, key: key, rootNavigator: rootNavigator);
 
   /// Pops like the system back button. Returns false when nothing was popped.
-  static Future<bool> pop(BuildContext context) => delegateOf(context).popRoute();
+  static Future<bool> pop(BuildContext context) => delegateOf(context).pop();
 
   /// Replaces the state with the root route.
-  static void popUntilRoot(BuildContext context) {
-    final delegate = delegateOf(context);
-    delegate.change((_) => delegate.routeParser.parseUri(Uri(path: '/')));
-  }
+  static void popUntilRoot(BuildContext context) => delegateOf(context).popUntilRoot();
 
-  static void replaceAll(BuildContext context, NavigationState pages) => change(context, (_) => pages);
+  static void replaceAll(BuildContext context, NavigationState pages) => delegateOf(context).replaceAll(pages);
 
   static void replaceWithRoute(
     BuildContext context,
     Routable route, {
     Map<String, String> pathParams = const <String, String>{},
     Map<String, String> queryParams = const <String, String>{},
-  }) =>
-      change(context, (_) => [route.page(pathParams: pathParams, queryParams: queryParams)]);
+    LocalKey? key,
+  }) => delegateOf(context).replaceWithRoute(route, pathParams: pathParams, queryParams: queryParams, key: key);
 }
 
 /// Replaces the platform history entry when the router only normalizes a URL that the platform
@@ -161,7 +158,7 @@ Uri _initialUri() {
   return Uri.tryParse(name.replaceFirst(RegExp('^/*'), '/')) ?? Uri(path: '/');
 }
 
-bool _validateRoutes(List<Routable> routes) {
+void _validateRoutes(List<Routable> routes) {
   if (routes.isEmpty) throw ArgumentError('Routes list cannot be empty');
   final seenPaths = <String>{};
   for (final route in routes) {
@@ -174,9 +171,9 @@ bool _validateRoutes(List<Routable> routes) {
     if (path.contains('!') || path.contains('~')) {
       throw ArgumentError('Route path cannot contain "!" or "~", the URL grammar uses them: "$path"');
     }
-    // `/a/{x}` and `/a/{y}` match the same URLs, so compare paths without param names.
-    final shape = path.replaceAllMapped(RegExp(r'\{\w+(\+?)\}'), (m) => '{${m.group(1)}}');
+    // `/a/{x}`, `/a/{y}`, and `/a/{x+}` occupy the same trie node, and trailing slashes are ignored.
+    final normalized = path.length > 1 && path.endsWith('/') ? path.substring(0, path.length - 1) : path;
+    final shape = normalized.replaceAll(paramRegex, '{}');
     if (!seenPaths.add(shape)) throw ArgumentError('Duplicate route path found: "$path"');
   }
-  return true;
 }

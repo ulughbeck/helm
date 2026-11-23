@@ -20,11 +20,8 @@ class NestedNavigator extends StatefulWidget {
     this.observers = const <NavigatorObserver>[],
     this.transitionDelegate,
     super.key,
-  })  : assert(
-          initialRoute == null || initialState == null,
-          'Provide only one of initialRoute or initialState.',
-        ),
-        assert(initialState == null || initialState.length > 0, 'initialState cannot be empty.');
+  }) : assert(initialRoute == null || initialState == null, 'Provide only one of initialRoute or initialState.'),
+       assert(initialState == null || initialState.length > 0, 'initialState cannot be empty.');
 
   final Routable? initialRoute;
   final NavigationState? initialState;
@@ -93,9 +90,9 @@ class NestedTabsNavigator extends StatefulWidget {
     this.observersBuilder,
     this.transitionDelegate,
     super.key,
-  })  : assert(tabs.length > 0, 'Tabs should contain at least 1 route'),
-        assert(initialTab == null || initialState == null, 'Provide only one of initialTab or initialState.'),
-        assert(initialState == null || initialState.length > 0, 'initialState cannot be empty.');
+  }) : assert(tabs.length > 0, 'Tabs should contain at least 1 route'),
+       assert(initialTab == null || initialState == null, 'Provide only one of initialTab or initialState.'),
+       assert(initialState == null || initialState.length > 0, 'initialState cannot be empty.');
 
   final List<Routable> tabs;
   final NestedTabsBuilder builder;
@@ -151,8 +148,7 @@ class _NestedTabsNavigatorState extends State<NestedTabsNavigator> with _NestedH
       if (!widget.clearStackOnDoubleTap) return;
       next = _withQuery([widget.tabs[index].page()]);
     } else {
-      if (!widget.cacheTabState) _stacks.remove(_activeIndex);
-      final cached = _stacks[index];
+      final cached = widget.cacheTabState ? _stacks[index] : null;
       next = cached == null ? _withQuery([widget.tabs[index].page()]) : _withQuery(cached, replace: true);
     }
     delegate.change((pages) => pages.updateAt(path, (_) => next));
@@ -165,7 +161,7 @@ class _NestedTabsNavigatorState extends State<NestedTabsNavigator> with _NestedH
     if (widget.tabs.contains(stack.first.route)) return stack;
     return [
       ..._withQuery([widget.tabs[_initialIndex].page()]),
-      ...stack
+      ...stack,
     ];
   }
 
@@ -175,6 +171,9 @@ class _NestedTabsNavigatorState extends State<NestedTabsNavigator> with _NestedH
     final children = scope.page.children ?? const <HelmPage>[];
     final index = children.isEmpty ? -1 : widget.tabs.indexOf(children.first.route);
     if (index >= 0) {
+      if (!widget.cacheTabState) {
+        _stacks.removeWhere((i, _) => i != index);
+      }
       _activeIndex = index;
       _stacks[index] = children;
     }
@@ -251,7 +250,9 @@ mixin _NestedHostMixin<T extends StatefulWidget> on State<T> implements NestedHo
         final path = stackPath;
         if (!mounted || path == null) return;
         Router.neglect(
-            context, () => delegate.change((pages) => pages.updateAt(path, (stack) => [...normalize(stack)])));
+          context,
+          () => delegate.change((pages) => pages.updateAt(path, (stack) => [...normalize(stack)])),
+        );
       });
     }
     return scope;

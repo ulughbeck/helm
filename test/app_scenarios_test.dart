@@ -31,9 +31,9 @@ class _Run {
 
   /// History entries added by navigation (not replaced).
   List<String> get pushed => [
-        for (final report in history)
-          if (!report.replace) report.uri,
-      ];
+    for (final report in history)
+      if (!report.replace) report.uri,
+  ];
 }
 
 class _Session extends InheritedNotifier<ValueNotifier<bool>> {
@@ -64,9 +64,9 @@ class _AppState extends State<_App> {
 
   @override
   Widget build(BuildContext context) => _Session(
-        notifier: widget.run.session,
-        child: MaterialApp.router(restorationScopeId: widget.restore ? 'app' : null, routerConfig: router),
-      );
+    notifier: widget.run.session,
+    child: MaterialApp.router(restorationScopeId: widget.restore ? 'app' : null, routerConfig: router),
+  );
 }
 
 /// Starts the app like a cold start. The platform opens it with [url].
@@ -122,9 +122,9 @@ Future<void> _tap(WidgetTester tester, String text) async {
 
 /// Page names of each onstage Navigator, root first. Inactive tabs and covered pages are offstage.
 List<List<String?>> _navigators(WidgetTester tester) => [
-      for (final navigator in tester.widgetList<Navigator>(find.byType(Navigator)))
-        [for (final page in navigator.pages) page.name],
-    ];
+  for (final navigator in tester.widgetList<Navigator>(find.byType(Navigator)))
+    [for (final page in navigator.pages) page.name],
+];
 
 /// Checks the three levels at once: state tree, URL and rendered navigators, and one visible text.
 void _expectAt(
@@ -146,15 +146,14 @@ HelmPage _p(
   Map<String, String> path = const {},
   Map<String, String> query = const {},
   NavigationState? children,
-}) =>
-    route.page(pathParams: path, queryParams: query, children: children);
+}) => route.page(pathParams: path, queryParams: query, children: children);
 
 // Small screen widgets with unique texts.
 
 Widget _screen(String title, {List<Widget> children = const [], bool appBar = false}) => Scaffold(
-      appBar: appBar ? AppBar(title: Text(title)) : null,
-      body: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [if (!appBar) Text(title), ...children]),
-    );
+  appBar: appBar ? AppBar(title: Text(title)) : null,
+  body: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [if (!appBar) Text(title), ...children]),
+);
 
 Widget _button(String label, VoidCallback onPressed) => TextButton(onPressed: onPressed, child: Text(label));
 
@@ -178,78 +177,93 @@ enum Store with Routable {
 
   @override
   String get path => switch (this) {
-        Store.shell => '/',
-        Store.feed => '/feed',
-        Store.categories => '/categories',
-        Store.category => '/category/{cid}',
-        Store.noSelection => '/no-selection',
-        Store.product => '/product/{pid}',
-        Store.profile => '/profile',
-        Store.cart => '/cart',
-        Store.confirm => '/confirm',
-        Store.checkout => '/checkout',
-        Store.login => '/login/{next}',
-        Store.notFound => '/404',
-      };
+    Store.shell => '/',
+    Store.feed => '/feed',
+    Store.categories => '/categories',
+    Store.category => '/category/{cid}',
+    Store.noSelection => '/no-selection',
+    Store.product => '/product/{pid}',
+    Store.profile => '/profile',
+    Store.cart => '/cart',
+    Store.confirm => '/confirm',
+    Store.checkout => '/checkout',
+    Store.login => '/login/{next}',
+    Store.notFound => '/404',
+  };
 
   @override
   PageType get pageType => switch (this) {
-        Store.cart => PageType.bottomSheet,
-        Store.confirm => PageType.dialog,
-        _ => PageType.material,
-      };
+    Store.cart => PageType.bottomSheet,
+    Store.confirm => PageType.dialog,
+    _ => PageType.material,
+  };
 
   @override
   Widget builder(Map<String, String> pathParams, Map<String, String> queryParams) => switch (this) {
-        Store.shell => const _StoreShell(),
-        Store.feed => Builder(
-            builder: (context) => _screen('Feed screen', children: [
-              _button('Browse laptops', () => HelmRouter.push(context, Store.category, pathParams: {'cid': 'laptops'})),
-            ]),
+    Store.shell => const _StoreShell(),
+    Store.feed => Builder(
+      builder: (context) => _screen(
+        'Feed screen',
+        children: [
+          _button('Browse laptops', () => HelmRouter.push(context, Store.category, pathParams: {'cid': 'laptops'})),
+        ],
+      ),
+    ),
+    Store.categories => Builder(
+      builder: (context) => _screen(
+        'Categories screen',
+        children: [
+          _button('Browse phones', () => HelmRouter.push(context, Store.category, pathParams: {'cid': 'phones'})),
+        ],
+      ),
+    ),
+    Store.category => _CategoryScreen(cid: pathParams['cid']!),
+    Store.noSelection => _screen('No product selected'),
+    Store.product => Builder(
+      builder: (context) => _screen(
+        'Product ${pathParams['pid']}',
+        children: [_button('Buy now', () => HelmRouter.push(context, Store.checkout, rootNavigator: true))],
+      ),
+    ),
+    Store.profile => Builder(
+      builder: (context) => _screen(
+        'Profile screen',
+        children: [
+          ValueListenableBuilder(
+            valueListenable: _Session.of(context),
+            builder: (_, loggedIn, _) => Text(loggedIn ? 'Signed in' : 'Signed out'),
           ),
-        Store.categories => Builder(
-            builder: (context) => _screen('Categories screen', children: [
-              _button('Browse phones', () => HelmRouter.push(context, Store.category, pathParams: {'cid': 'phones'})),
-            ]),
-          ),
-        Store.category => _CategoryScreen(cid: pathParams['cid']!),
-        Store.noSelection => _screen('No product selected'),
-        Store.product => Builder(
-            builder: (context) => _screen('Product ${pathParams['pid']}', children: [
-              _button('Buy now', () => HelmRouter.push(context, Store.checkout, rootNavigator: true)),
-            ]),
-          ),
-        Store.profile => Builder(
-            builder: (context) => _screen('Profile screen', children: [
-              ValueListenableBuilder(
-                valueListenable: _Session.of(context),
-                builder: (_, loggedIn, __) => Text(loggedIn ? 'Signed in' : 'Signed out'),
-              ),
-              _button('Log out', () => _Session.of(context).value = false),
-            ]),
-          ),
-        Store.cart => Builder(
-            builder: (context) => Material(
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                const Text('Cart sheet'),
-                _button('Clear cart', () => HelmRouter.push(context, Store.confirm, rootNavigator: true)),
-              ]),
-            ),
-          ),
-        Store.confirm => Builder(
-            builder: (context) => AlertDialog(
-              title: const Text('Confirm dialog'),
-              actions: [_button('Yes, clear', () => HelmRouter.pop(context))],
-            ),
-          ),
-        Store.checkout => _screen('Checkout screen', appBar: true),
-        Store.login => Builder(
-            builder: (context) => _screen('Login for ${pathParams['next']}', appBar: true, children: [
-              _button('Log in', () => _Session.of(context).value = true),
-            ]),
-          ),
-        Store.notFound => _screen('Page not found', appBar: true),
-      };
+          _button('Log out', () => _Session.of(context).value = false),
+        ],
+      ),
+    ),
+    Store.cart => Builder(
+      builder: (context) => Material(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('Cart sheet'),
+            _button('Clear cart', () => HelmRouter.push(context, Store.confirm, rootNavigator: true)),
+          ],
+        ),
+      ),
+    ),
+    Store.confirm => Builder(
+      builder: (context) => AlertDialog(
+        title: const Text('Confirm dialog'),
+        actions: [_button('Yes, clear', () => HelmRouter.pop(context))],
+      ),
+    ),
+    Store.checkout => _screen('Checkout screen', appBar: true),
+    Store.login => Builder(
+      builder: (context) => _screen(
+        'Login for ${pathParams['next']}',
+        appBar: true,
+        children: [_button('Log in', () => _Session.of(context).value = true)],
+      ),
+    ),
+    Store.notFound => _screen('Page not found', appBar: true),
+  };
 }
 
 class _StoreShell extends StatelessWidget {
@@ -257,24 +271,24 @@ class _StoreShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => NestedTabsNavigator(
-        tabs: const [Store.feed, Store.categories, Store.profile],
-        builder: (context, child, selectedIndex, onTabPressed) => Scaffold(
-          appBar: AppBar(
-            title: const Text('Store'),
-            actions: [_button('Open cart', () => HelmRouter.push(context, Store.cart, rootNavigator: true))],
-          ),
-          body: child,
-          bottomNavigationBar: NavigationBar(
-            selectedIndex: selectedIndex,
-            onDestinationSelected: onTabPressed,
-            destinations: const [
-              NavigationDestination(label: 'Feed', icon: Icon(Icons.home)),
-              NavigationDestination(label: 'Catalog', icon: Icon(Icons.category)),
-              NavigationDestination(label: 'Profile', icon: Icon(Icons.person)),
-            ],
-          ),
-        ),
-      );
+    tabs: const [Store.feed, Store.categories, Store.profile],
+    builder: (context, child, selectedIndex, onTabPressed) => Scaffold(
+      appBar: AppBar(
+        title: const Text('Store'),
+        actions: [_button('Open cart', () => HelmRouter.push(context, Store.cart, rootNavigator: true))],
+      ),
+      body: child,
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: selectedIndex,
+        onDestinationSelected: onTabPressed,
+        destinations: const [
+          NavigationDestination(label: 'Feed', icon: Icon(Icons.home)),
+          NavigationDestination(label: 'Catalog', icon: Icon(Icons.category)),
+          NavigationDestination(label: 'Profile', icon: Icon(Icons.person)),
+        ],
+      ),
+    ),
+  );
 }
 
 /// Master-detail: the product list on the left, the nested product stack on the right.
@@ -285,20 +299,25 @@ class _CategoryScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => NestedNavigator(
-        initialRoute: Store.noSelection,
-        builder: (context, child) => Row(children: [
-          SizedBox(
-            width: 220,
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    initialRoute: Store.noSelection,
+    builder: (context, child) => Row(
+      children: [
+        SizedBox(
+          width: 220,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
               Text('Category $cid'),
               _Like(cid: cid),
               for (final pid in const ['p1', 'p2'])
                 _button('Open $pid', () => HelmRouter.push(context, Store.product, pathParams: {'pid': pid})),
-            ]),
+            ],
           ),
-          Expanded(child: child),
-        ]),
-      );
+        ),
+        Expanded(child: child),
+      ],
+    ),
+  );
 }
 
 /// Has its own widget state, to check that a stack keeps it.
@@ -321,18 +340,17 @@ class _LikeState extends State<_Like> {
 
 /// The shell is always the first page. Checkout needs a login, and a login for checkout leads to it.
 List<NavigationGuard> _storeGuards(ValueNotifier<bool> loggedIn) => [
-      (pages) => pages.isEmpty ? [Store.notFound.page()] : pages,
-      (pages) =>
-          const [Store.shell, Store.notFound].contains(pages.first.route) ? pages : [Store.shell.page(), ...pages],
-      (pages) => pages.mapPages((page) {
-            if (loggedIn.value) {
-              final resume = page.route == Store.login && page.pathParams['next'] == 'checkout';
-              return resume ? Store.checkout.page(queryParams: page.queryParams) : page;
-            }
-            final blocked = page.route == Store.checkout;
-            return blocked ? Store.login.page(pathParams: {'next': 'checkout'}, queryParams: page.queryParams) : page;
-          }),
-    ];
+  (pages) => pages.isEmpty ? [Store.notFound.page()] : pages,
+  (pages) => const [Store.shell, Store.notFound].contains(pages.first.route) ? pages : [Store.shell.page(), ...pages],
+  (pages) => pages.mapPages((page) {
+    if (loggedIn.value) {
+      final resume = page.route == Store.login && page.pathParams['next'] == 'checkout';
+      return resume ? Store.checkout.page(queryParams: page.queryParams) : page;
+    }
+    final blocked = page.route == Store.checkout;
+    return blocked ? Store.login.page(pathParams: {'next': 'checkout'}, queryParams: page.queryParams) : page;
+  }),
+];
 
 Future<_Run> _pumpStore(WidgetTester tester, {String url = '/', bool loggedIn = false, bool restore = false}) =>
     _pump(tester, Store.values, _storeGuards, url: url, loggedIn: loggedIn, restore: restore);
@@ -368,40 +386,43 @@ enum Mail with Routable {
 
   @override
   String get path => switch (this) {
-        Mail.inbox => '/inbox',
-        Mail.none => '/none',
-        Mail.thread => '/thread/{ids+}',
-        Mail.compose => '/compose',
-        Mail.search => '/search/q={query}',
-        Mail.settings => '/settings',
-        Mail.section => '/section/{name}',
-      };
+    Mail.inbox => '/inbox',
+    Mail.none => '/none',
+    Mail.thread => '/thread/{ids+}',
+    Mail.compose => '/compose',
+    Mail.search => '/search/q={query}',
+    Mail.settings => '/settings',
+    Mail.section => '/section/{name}',
+  };
 
   @override
   PageType get pageType => this == Mail.compose ? PageType.dialog : PageType.material;
 
   @override
   Widget builder(Map<String, String> pathParams, Map<String, String> queryParams) => switch (this) {
-        Mail.inbox => const _InboxScreen(),
-        Mail.none => _screen('No message selected'),
-        Mail.thread => Builder(
-            builder: (context) {
-              final id = pathParams['ids']!;
-              return _screen('Message $id', children: [
-                _button('Reply $id', () => HelmRouter.push(context, Mail.thread, pathParams: {'ids': '${id}r'})),
-              ]);
-            },
-          ),
-        Mail.compose => Builder(
-            builder: (context) => AlertDialog(
-              title: const Text('Compose dialog'),
-              actions: [_button('Discard', () => HelmRouter.pop(context))],
-            ),
-          ),
-        Mail.search => _screen('Results for ${pathParams['query']}', appBar: true),
-        Mail.settings => const _SettingsScreen(),
-        Mail.section => _screen('Section ${pathParams['name']}'),
-      };
+    Mail.inbox => const _InboxScreen(),
+    Mail.none => _screen('No message selected'),
+    Mail.thread => Builder(
+      builder: (context) {
+        final id = pathParams['ids']!;
+        return _screen(
+          'Message $id',
+          children: [
+            _button('Reply $id', () => HelmRouter.push(context, Mail.thread, pathParams: {'ids': '${id}r'})),
+          ],
+        );
+      },
+    ),
+    Mail.compose => Builder(
+      builder: (context) => AlertDialog(
+        title: const Text('Compose dialog'),
+        actions: [_button('Discard', () => HelmRouter.pop(context))],
+      ),
+    ),
+    Mail.search => _screen('Results for ${pathParams['query']}', appBar: true),
+    Mail.settings => const _SettingsScreen(),
+    Mail.section => _screen('Section ${pathParams['name']}'),
+  };
 }
 
 class _InboxScreen extends StatelessWidget {
@@ -409,37 +430,46 @@ class _InboxScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => NestedNavigator(
-        initialRoute: Mail.none,
-        builder: (context, child) => Scaffold(
-          appBar: AppBar(title: const Text('Inbox'), actions: [
-            _button('Compose', () => HelmRouter.push(context, Mail.compose, rootNavigator: true)),
-            _button('Settings', () => HelmRouter.push(context, Mail.settings, rootNavigator: true)),
-            _button(
-              'Search invoices',
-              () => HelmRouter.push(context, Mail.search, pathParams: {'query': 'invoices'}, rootNavigator: true),
-            ),
-          ]),
-          body: Row(children: [
-            SizedBox(
-              width: 160,
-              child: Column(children: [
+    initialRoute: Mail.none,
+    builder: (context, child) => Scaffold(
+      appBar: AppBar(
+        title: const Text('Inbox'),
+        actions: [
+          _button('Compose', () => HelmRouter.push(context, Mail.compose, rootNavigator: true)),
+          _button('Settings', () => HelmRouter.push(context, Mail.settings, rootNavigator: true)),
+          _button(
+            'Search invoices',
+            () => HelmRouter.push(context, Mail.search, pathParams: {'query': 'invoices'}, rootNavigator: true),
+          ),
+        ],
+      ),
+      body: Row(
+        children: [
+          SizedBox(
+            width: 160,
+            child: Column(
+              children: [
                 for (final id in const ['m1', 'm2'])
                   // Opening a message replaces the detail pane.
                   _button(
                     'Open $id',
                     () => HelmRouter.change(
                       context,
-                      (pages) => pages.updateDeepest((_) => [
-                            Mail.thread.page(pathParams: {'ids': id})
-                          ]),
+                      (pages) => pages.updateDeepest(
+                        (_) => [
+                          Mail.thread.page(pathParams: {'ids': id}),
+                        ],
+                      ),
                     ),
                   ),
-              ]),
+              ],
             ),
-            Expanded(child: child),
-          ]),
-        ),
-      );
+          ),
+          Expanded(child: child),
+        ],
+      ),
+    ),
+  );
 }
 
 class _SettingsScreen extends StatelessWidget {
@@ -447,24 +477,26 @@ class _SettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => NestedNavigator(
-        initialState: [
-          Mail.section.page(pathParams: {'name': 'general'})
+    initialState: [
+      Mail.section.page(pathParams: {'name': 'general'}),
+    ],
+    builder: (context, child) => Scaffold(
+      appBar: AppBar(title: const Text('Settings screen')),
+      body: Column(
+        children: [
+          _button('Privacy', () => HelmRouter.push(context, Mail.section, pathParams: {'name': 'privacy'})),
+          Expanded(child: child),
         ],
-        builder: (context, child) => Scaffold(
-          appBar: AppBar(title: const Text('Settings screen')),
-          body: Column(children: [
-            _button('Privacy', () => HelmRouter.push(context, Mail.section, pathParams: {'name': 'privacy'})),
-            Expanded(child: child),
-          ]),
-        ),
-      );
+      ),
+    ),
+  );
 }
 
 /// Without a `/` route, an empty URL leads to the inbox. The inbox is always the first page.
 List<NavigationGuard> _mailGuards(ValueNotifier<bool> loggedIn) => [
-      (pages) => pages.isEmpty ? [Mail.inbox.page()] : pages,
-      (pages) => pages.first.route == Mail.inbox ? pages : [Mail.inbox.page(), ...pages],
-    ];
+  (pages) => pages.isEmpty ? [Mail.inbox.page()] : pages,
+  (pages) => pages.first.route == Mail.inbox ? pages : [Mail.inbox.page(), ...pages],
+];
 
 Future<_Run> _pumpMail(WidgetTester tester, {String url = '/inbox', bool restore = false}) =>
     _pump(tester, Mail.values, _mailGuards, url: url, restore: restore);
@@ -496,8 +528,7 @@ _Case _case(
   String? restored,
   required List<List<String?>> navigators,
   required String visible,
-}) =>
-    (url: url, loggedIn: loggedIn, tree: tree, restored: restored ?? url, navigators: navigators, visible: visible);
+}) => (url: url, loggedIn: loggedIn, tree: tree, restored: restored ?? url, navigators: navigators, visible: visible);
 
 void main() {
   group('store: cold start deep links', () {
@@ -604,16 +635,19 @@ void main() {
         // Query params go to every page, also in nested stacks.
         '/!categories/category/phones/!product/p1?ref=mail',
         tree: [
-          _shell([
-            _p(Store.categories, query: {'ref': 'mail'}),
-            _category('phones', [
-              _product('p1', query: {'ref': 'mail'})
-            ], query: {
-              'ref': 'mail'
-            }),
-          ], query: {
-            'ref': 'mail'
-          }),
+          _shell(
+            [
+              _p(Store.categories, query: {'ref': 'mail'}),
+              _category(
+                'phones',
+                [
+                  _product('p1', query: {'ref': 'mail'}),
+                ],
+                query: {'ref': 'mail'},
+              ),
+            ],
+            query: {'ref': 'mail'},
+          ),
         ],
         navigators: [
           ['/'],
@@ -1179,8 +1213,10 @@ void main() {
         '/!categories/category/phones/!no-selection/product/p1',
         '/!categories/category/phones/!no-selection/product/p1!/!/cart',
       ]);
-      expect(run.history.where((r) => r.replace).map((r) => r.uri),
-          contains('/!categories/category/phones/!no-selection'));
+      expect(
+        run.history.where((r) => r.replace).map((r) => r.uri),
+        contains('/!categories/category/phones/!no-selection'),
+      );
     });
 
     testWidgets('restart and restore: the full tree with a sheet over a nested product comes back', (tester) async {

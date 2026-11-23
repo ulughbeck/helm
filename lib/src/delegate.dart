@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 
 import 'pages.dart';
 import 'parser.dart';
+import 'route.dart';
 import 'state.dart';
 
 /// Transforms the navigation state on every change. Guards run in order.
@@ -16,8 +17,9 @@ class HelmRouterDelegate extends RouterDelegate<NavigationState> with ChangeNoti
     this.observers = const [],
     Listenable? refresh,
     TransitionDelegate<Object?> defaultTransitionDelegate = const DefaultTransitionDelegate<Object?>(),
-  })  : transitionDelegate = _PerRouteTransitionDelegate(defaultTransitionDelegate),
-        _refresh = refresh {
+  }) : transitionDelegate = defaultTransitionDelegate,
+       // ignore: prefer_initializing_formals
+       _refresh = refresh {
     _refresh?.addListener(_revalidate);
   }
 
@@ -25,7 +27,7 @@ class HelmRouterDelegate extends RouterDelegate<NavigationState> with ChangeNoti
   final List<NavigationGuard> guards;
   final List<NavigatorObserver> observers;
 
-  /// Uses the transition delegate of the top route, or the default one.
+  /// Transition delegate used by the root [Navigator] and by nested navigators without their own.
   final TransitionDelegate<Object?> transitionDelegate;
 
   final Listenable? _refresh;
@@ -40,13 +42,10 @@ class HelmRouterDelegate extends RouterDelegate<NavigationState> with ChangeNoti
   @override
   NavigationState get currentConfiguration => _pages;
 
-  /// Query params of all pages. A later page wins for a repeated key.
+  /// Query params of all pages. A later page in tree order (parent before children) wins for a repeated key.
   Map<String, String> get currentQueryParams {
     final result = <String, String>{};
-    _pages.mapPages((page) {
-      result.addAll(page.queryParams);
-      return page;
-    });
+    _pages.visitPages((page) => result.addAll(page.queryParams));
     return result;
   }
 
@@ -54,22 +53,17 @@ class HelmRouterDelegate extends RouterDelegate<NavigationState> with ChangeNoti
   Map<String, String> get currentPathParams {
     final result = <String, String>{};
     final counts = <String, int>{};
-    void collect(NavigationState pages) {
-      for (final page in pages) {
-        page.pathParams.forEach((key, value) {
-          result['$key-${counts.update(key, (n) => n + 1, ifAbsent: () => 0)}'] = value;
-        });
-        if (page.children != null) collect(page.children!);
-      }
-    }
-
-    collect(_pages);
+    _pages.visitPages((page) {
+      page.pathParams.forEach((key, value) {
+        result['$key-${counts.update(key, (n) => n + 1, ifAbsent: () => 0)}'] = value;
+      });
+    });
     return result;
   }
 
   @override
   Future<void> setNewRoutePath(NavigationState configuration) {
-    _update(configuration);
+    _update(configuration, reconcileKeys: true);
     return SynchronousFuture(null);
   }
 
@@ -78,8 +72,57 @@ class HelmRouterDelegate extends RouterDelegate<NavigationState> with ChangeNoti
     if (_update(fn(List.of(_pages)))) notifyListeners();
   }
 
-  bool _update(NavigationState pages) {
-    final next = guards.fold(pages, (current, guard) => guard(current));
+  /// Sets query params on all pages. An empty value removes the key.
+  void changeQueryParams({required Map<String, String> queryParams}) => change(
+    (pages) => pages.mapPages((page) {
+      final updated = {...page.queryParams};
+      queryParams.forEach((key, value) => value.isEmpty ? updated.remove(key) : updated[key] = value);
+      return mapEquals(updated, page.queryParams) ? page : page.copyWith(queryParams: updated);
+    }),
+  );
+
+  /// Pushes [route] on the deepest active stack, or on the root stack when [rootNavigator] is true.
+  ///
+  /// Parent routes that are not in the target stack are added first, for example `/products`
+  /// before `/products/{pid}`. Current query params are merged into the new pages.
+  void push(
+    Routable route, {
+    Map<String, String> pathParams = const <String, String>{},
+    Map<String, String> queryParams = const <String, String>{},
+    LocalKey? key,
+    bool rootNavigator = false,
+  }) => change((pages) {
+    final query = {...currentQueryParams, ...queryParams};
+    final page = route.page(pathParams: pathParams, queryParams: query, key: key);
+    return pages.updateAt(rootNavigator ? const [] : pages.deepestPath, (stack) {
+      if (route.isArbitrary && stack.lastOrNull?.route == route) return [...stack, page];
+      final names = {for (final p in stack) p.name};
+      final parents = routeParser.parentPagesFor(route, pathParams: pathParams, queryParams: query);
+      return [...stack, ...parents.where((p) => !names.contains(p.name)), page];
+    });
+  });
+
+  /// Pops like the system back button. Returns false when nothing was popped.
+  Future<bool> pop() => popRoute();
+
+  /// Replaces the state with the root route.
+  void popUntilRoot() => change((_) => routeParser.parseUri(Uri(path: '/')));
+
+  /// Replaces the entire navigation state with [pages].
+  void replaceAll(NavigationState pages) => change((_) => pages);
+
+  /// Replaces the entire navigation state with a single page for [route].
+  void replaceWithRoute(
+    Routable route, {
+    Map<String, String> pathParams = const <String, String>{},
+    Map<String, String> queryParams = const <String, String>{},
+    LocalKey? key,
+  }) => change((_) => [route.page(pathParams: pathParams, queryParams: queryParams, key: key)]);
+
+  bool _update(NavigationState pages, {bool reconcileKeys = false}) {
+    var next = guards.fold(pages, (current, guard) => guard(current));
+    if (reconcileKeys) next = _reconcileKeys(next, _pages);
+    validatePageKeys(next);
     if (listEquals(next, _pages)) return false;
     _pages = List.unmodifiable(next);
     _currentUri = routeParser.restoreUri(_pages);
@@ -140,23 +183,58 @@ class HelmRouterDelegate extends RouterDelegate<NavigationState> with ChangeNoti
   }
 }
 
-class _PerRouteTransitionDelegate extends TransitionDelegate<Object?> {
-  const _PerRouteTransitionDelegate(this.fallback);
+/// Preserves explicit keys from [current] for unkeyed pages in [next] that match by route and name.
+NavigationState _reconcileKeys(NavigationState next, NavigationState current) {
+  if (current.isEmpty || next.isEmpty) return next;
 
-  final TransitionDelegate<Object?> fallback;
-
-  @override
-  Iterable<RouteTransitionRecord> resolve({
-    required List<RouteTransitionRecord> newPageRouteHistory,
-    required Map<RouteTransitionRecord?, RouteTransitionRecord> locationToExitingPageRoute,
-    required Map<RouteTransitionRecord?, List<RouteTransitionRecord>> pageRouteToPagelessRoutes,
-  }) {
-    final page = newPageRouteHistory.lastOrNull?.route.settings.arguments;
-    final delegate = (page is HelmPage ? page.route.transitionDelegate : null) ?? fallback;
-    return delegate.resolve(
-      newPageRouteHistory: newPageRouteHistory,
-      locationToExitingPageRoute: locationToExitingPageRoute,
-      pageRouteToPagelessRoutes: pageRouteToPagelessRoutes,
-    );
+  final buckets = <(Routable, String), List<HelmPage>>{};
+  for (final page in current) {
+    (buckets[(page.route, page.name)] ??= <HelmPage>[]).add(page);
   }
+  final offsets = <(Routable, String), int>{};
+  final usedKeys = <(Routable, LocalKey)>{
+    for (final page in next)
+      if (page.key case final key?) (page.route, key),
+  };
+
+  var changed = false;
+  final result = <HelmPage>[];
+  for (final page in next) {
+    final bucketKey = (page.route, page.name);
+    final bucket = buckets[bucketKey];
+    HelmPage? match;
+    if (bucket != null) {
+      final offset = offsets[bucketKey] ?? 0;
+      if (offset < bucket.length) {
+        match = bucket[offset];
+        offsets[bucketKey] = offset + 1;
+      }
+    }
+
+    var key = page.key;
+    if (key == null && match?.key != null && usedKeys.add((page.route, match!.key!))) {
+      key = match.key;
+    }
+
+    final nextChildren = page.children;
+    final reconciledChildren = nextChildren != null && match?.children != null
+        ? _reconcileKeys(nextChildren, match!.children!)
+        : nextChildren;
+
+    if (key != page.key || !identical(reconciledChildren, nextChildren)) {
+      changed = true;
+      result.add(
+        HelmPage(
+          route: page.route,
+          pathParams: page.pathParams,
+          queryParams: page.queryParams,
+          children: reconciledChildren,
+          key: key,
+        ),
+      );
+    } else {
+      result.add(page);
+    }
+  }
+  return changed ? result : next;
 }

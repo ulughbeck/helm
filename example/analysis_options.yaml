@@ -1,0 +1,6 @@
+analyzer:
+  exclude:
+    - build/**
+    - web/**
+formatter:
+  page_width: 120

@@ -14,7 +14,7 @@ void main() {
       final router = await _pump(tester, app.routes, url: '/shop');
 
       expect(router.delegate.currentConfiguration, [
-        app.shell.page(children: [_Screen.feed.page()])
+        app.shell.page(children: [_Screen.feed.page()]),
       ]);
       expect(router.delegate.currentUri.toString(), '/shop/!feed');
       expect(_tabIndex(tester), 0);
@@ -30,7 +30,7 @@ void main() {
       final router = await _pump(tester, app.routes, url: '/shop');
 
       expect(router.delegate.currentConfiguration, [
-        app.shell.page(children: [_Screen.search.page()])
+        app.shell.page(children: [_Screen.search.page()]),
       ]);
       expect(router.delegate.currentUri.toString(), '/shop/!search');
       expect(_tabIndex(tester), 1);
@@ -43,7 +43,7 @@ void main() {
       final router = await _pump(tester, app.routes, url: '/shop');
 
       expect(router.delegate.currentConfiguration, [
-        app.shell.page(children: [_Screen.search.page(), result])
+        app.shell.page(children: [_Screen.search.page(), result]),
       ]);
       expect(router.delegate.currentUri.toString(), '/shop/!search/results/dart');
       expect(_tabIndex(tester), 1);
@@ -113,96 +113,105 @@ void main() {
 
   group('deep links', () {
     // URL -> tree, selected tab and the pages of each onstage Navigator.
-    final cases = <({
-      String name,
-      String url,
-      String? restored,
-      NavigationState Function(_ShopApp app) tree,
-      int tab,
-      List<List<String>> navigators,
-      String text,
-    })>[
-      (
-        name: 'the second tab',
-        url: '/shop/!search',
-        restored: null,
-        tree: (app) => [
-              app.shell.page(children: [_Screen.search.page()])
+    final cases =
+        <
+          ({
+            String name,
+            String url,
+            String? restored,
+            NavigationState Function(_ShopApp app) tree,
+            int tab,
+            List<List<String>> navigators,
+            String text,
+          })
+        >[
+          (
+            name: 'the second tab',
+            url: '/shop/!search',
+            restored: null,
+            tree: (app) => [
+              app.shell.page(children: [_Screen.search.page()]),
             ],
-        tab: 1,
-        navigators: [
-          ['/shop'],
-          ['/search'],
-        ],
-        text: 'Search screen',
-      ),
-      (
-        name: 'the last tab',
-        url: '/shop/!profile',
-        restored: null,
-        tree: (app) => [
-              app.shell.page(children: [_Screen.profile.page()])
+            tab: 1,
+            navigators: [
+              ['/shop'],
+              ['/search'],
             ],
-        tab: 2,
-        navigators: [
-          ['/shop'],
-          ['/profile'],
-        ],
-        text: 'Profile screen',
-      ),
-      (
-        name: 'a tab with a page on top of it',
-        url: '/shop/!search/post/5',
-        restored: null,
-        tree: (app) => [
-              app.shell.page(children: [
-                _Screen.search.page(),
-                _Screen.post.page(pathParams: {'id': '5'}),
-              ])
+            text: 'Search screen',
+          ),
+          (
+            name: 'the last tab',
+            url: '/shop/!profile',
+            restored: null,
+            tree: (app) => [
+              app.shell.page(children: [_Screen.profile.page()]),
             ],
-        tab: 1,
-        navigators: [
-          ['/shop'],
-          ['/search', '/post/5'],
-        ],
-        text: 'Post 5',
-      ),
-      (
-        name: 'a nested page with a path param adds its parent page',
-        url: '/shop/!search/results/dart',
-        restored: null,
-        tree: (app) => [
-              app.shell.page(children: [
-                _Screen.search.page(),
-                _Screen.result.page(pathParams: {'q': 'dart'}),
-              ])
+            tab: 2,
+            navigators: [
+              ['/shop'],
+              ['/profile'],
             ],
-        tab: 1,
-        navigators: [
-          ['/shop'],
-          ['/search', '/search/results/dart'],
-        ],
-        text: 'Result dart',
-      ),
-      (
-        name: 'a tab with two pages of the same route on top of it',
-        url: '/shop/!feed/post/1/post/2',
-        restored: null,
-        tree: (app) => [
-              app.shell.page(children: [
-                _Screen.feed.page(),
-                _Screen.post.page(pathParams: {'id': '1'}),
-                _Screen.post.page(pathParams: {'id': '2'}),
-              ])
+            text: 'Profile screen',
+          ),
+          (
+            name: 'a tab with a page on top of it',
+            url: '/shop/!search/post/5',
+            restored: null,
+            tree: (app) => [
+              app.shell.page(
+                children: [
+                  _Screen.search.page(),
+                  _Screen.post.page(pathParams: {'id': '5'}),
+                ],
+              ),
             ],
-        tab: 0,
-        navigators: [
-          ['/shop'],
-          ['/feed', '/post/1', '/post/2'],
-        ],
-        text: 'Post 2',
-      ),
-    ];
+            tab: 1,
+            navigators: [
+              ['/shop'],
+              ['/search', '/post/5'],
+            ],
+            text: 'Post 5',
+          ),
+          (
+            name: 'a nested page with a path param adds its parent page',
+            url: '/shop/!search/results/dart',
+            restored: null,
+            tree: (app) => [
+              app.shell.page(
+                children: [
+                  _Screen.search.page(),
+                  _Screen.result.page(pathParams: {'q': 'dart'}),
+                ],
+              ),
+            ],
+            tab: 1,
+            navigators: [
+              ['/shop'],
+              ['/search', '/search/results/dart'],
+            ],
+            text: 'Result dart',
+          ),
+          (
+            name: 'a tab with two pages of the same route on top of it',
+            url: '/shop/!feed/post/1/post/2',
+            restored: null,
+            tree: (app) => [
+              app.shell.page(
+                children: [
+                  _Screen.feed.page(),
+                  _Screen.post.page(pathParams: {'id': '1'}),
+                  _Screen.post.page(pathParams: {'id': '2'}),
+                ],
+              ),
+            ],
+            tab: 0,
+            navigators: [
+              ['/shop'],
+              ['/feed', '/post/1', '/post/2'],
+            ],
+            text: 'Post 2',
+          ),
+        ];
 
     for (final c in cases) {
       testWidgets(c.name, (tester) async {
@@ -222,9 +231,11 @@ void main() {
       final router = await _pump(tester, app.routes, url: '/!shop/!search');
 
       expect(router.delegate.currentConfiguration, [
-        app.home.page(children: [
-          app.shell.page(children: [_Screen.search.page()])
-        ])
+        app.home.page(
+          children: [
+            app.shell.page(children: [_Screen.search.page()]),
+          ],
+        ),
       ]);
     });
 
@@ -234,10 +245,13 @@ void main() {
 
       final query = {'lang': 'en'};
       expect(router.delegate.currentConfiguration, [
-        app.shell.page(queryParams: query, children: [
-          _Screen.search.page(queryParams: query),
-          _Screen.post.page(pathParams: {'id': '5'}, queryParams: query),
-        ])
+        app.shell.page(
+          queryParams: query,
+          children: [
+            _Screen.search.page(queryParams: query),
+            _Screen.post.page(pathParams: {'id': '5'}, queryParams: query),
+          ],
+        ),
       ]);
       expect(router.delegate.currentUri.toString(), '/shop/!search/post/5?lang=en');
       expect(_tabIndex(tester), 1);
@@ -248,10 +262,12 @@ void main() {
       final router = await _pump(tester, app.routes, url: '/shop/!post/5');
 
       expect(router.delegate.currentConfiguration, [
-        app.shell.page(children: [
-          _Screen.search.page(),
-          _Screen.post.page(pathParams: {'id': '5'}),
-        ])
+        app.shell.page(
+          children: [
+            _Screen.search.page(),
+            _Screen.post.page(pathParams: {'id': '5'}),
+          ],
+        ),
       ]);
       expect(router.delegate.currentUri.toString(), '/shop/!search/post/5');
       expect(_tabIndex(tester), 1);
@@ -267,15 +283,18 @@ void main() {
       expect(router.delegate.currentUri.toString(), '/shop/!search');
     });
 
-    testWidgets('a replaced tab stack that does not start with a tab gets the initial tab, not the selected one',
-        (tester) async {
+    testWidgets('a replaced tab stack that does not start with a tab gets the initial tab, not the selected one', (
+      tester,
+    ) async {
       final app = _ShopApp();
       final router = await _pump(tester, app.routes, url: '/shop/!profile');
 
       HelmRouter.replaceAll(_context(tester), [
-        app.shell.page(children: [
-          _Screen.post.page(pathParams: {'id': '7'})
-        ])
+        app.shell.page(
+          children: [
+            _Screen.post.page(pathParams: {'id': '7'}),
+          ],
+        ),
       ]);
       await tester.pumpAndSettle();
 
@@ -289,7 +308,7 @@ void main() {
       final router = await _pump(tester, app.routes, url: '/shop/!nothing');
 
       expect(router.delegate.currentConfiguration, [
-        app.shell.page(children: [_Screen.feed.page()])
+        app.shell.page(children: [_Screen.feed.page()]),
       ]);
       expect(_tabIndex(tester), 0);
     });
@@ -304,7 +323,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(router.delegate.currentConfiguration, [
-        app.shell.page(children: [_Screen.search.page()])
+        app.shell.page(children: [_Screen.search.page()]),
       ]);
       expect(router.delegate.currentUri.toString(), '/shop/!search');
       expect(_tabIndex(tester), 1);
@@ -353,7 +372,7 @@ void main() {
       await tester.tap(find.text('tab search'));
       await tester.pumpAndSettle();
       expect(router.delegate.currentConfiguration, [
-        app.shell.page(children: [_Screen.search.page()])
+        app.shell.page(children: [_Screen.search.page()]),
       ]);
       expect(find.text('Post 2'), findsNothing);
       // The cached stack is still mounted, but offstage.
@@ -406,11 +425,55 @@ void main() {
       await tester.tap(find.text('tab feed'));
       await tester.pumpAndSettle();
       expect(router.delegate.currentConfiguration, [
-        app.shell.page(children: [_Screen.feed.page()])
+        app.shell.page(children: [_Screen.feed.page()]),
       ]);
       expect(router.delegate.currentUri.toString(), '/shop/!feed');
       expect(find.text('Feed count: 0'), findsOneWidget);
       expect(find.text('Post 1', skipOffstage: false), findsNothing);
+    });
+
+    testWidgets('cacheTabState false also drops inactive tabs when switched via change', (tester) async {
+      final app = _ShopApp(cacheTabState: false);
+      final router = await _pump(tester, app.routes, url: '/shop');
+      await tester.tap(find.text('Feed count: 0'));
+      await tester.pump();
+      await tester.tap(find.text('Open post 1'));
+      await tester.pumpAndSettle();
+      expect(find.text('Post 1'), findsOneWidget);
+
+      router.delegate.change(
+        (_) => [
+          app.shell.page(children: [_Screen.search.page()]),
+        ],
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Post 1', skipOffstage: false), findsNothing);
+      expect(find.text('Feed count: 1', skipOffstage: false), findsNothing);
+
+      router.delegate.change(
+        (_) => [
+          app.shell.page(children: [_Screen.feed.page()]),
+        ],
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Feed count: 0'), findsOneWidget);
+    });
+
+    testWidgets('cacheTabState false drops inactive tabs on a deep link switch', (tester) async {
+      final app = _ShopApp(cacheTabState: false);
+      await _pump(tester, app.routes, url: '/shop');
+      await tester.tap(find.text('Feed count: 0'));
+      await tester.pump();
+      await tester.tap(find.text('Open post 1'));
+      await tester.pumpAndSettle();
+      expect(find.text('Post 1'), findsOneWidget);
+
+      await _openLink(tester, '/shop/!search');
+      expect(find.text('Post 1', skipOffstage: false), findsNothing);
+      expect(find.text('Feed count: 1', skipOffstage: false), findsNothing);
+
+      await _openLink(tester, '/shop/!feed');
+      expect(find.text('Feed count: 0'), findsOneWidget);
     });
 
     testWidgets('tapping the active tab again resets it to its first page', (tester) async {
@@ -424,7 +487,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(router.delegate.currentConfiguration, [
-        app.shell.page(children: [_Screen.feed.page()])
+        app.shell.page(children: [_Screen.feed.page()]),
       ]);
       expect(router.delegate.currentUri.toString(), '/shop/!feed');
       expect(find.text('Post 1', skipOffstage: false), findsNothing);
@@ -480,10 +543,12 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(router.delegate.currentConfiguration, [
-        app.shell.page(children: [
-          _Screen.search.page(),
-          _Screen.result.page(pathParams: {'q': 'dart'}),
-        ])
+        app.shell.page(
+          children: [
+            _Screen.search.page(),
+            _Screen.result.page(pathParams: {'q': 'dart'}),
+          ],
+        ),
       ]);
       expect(router.delegate.currentUri.toString(), '/shop/!search/results/dart');
       expect(find.text('Result dart'), findsOneWidget);
@@ -504,11 +569,13 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(router.delegate.currentConfiguration, [
-        app.shell.page(children: [
-          _Screen.feed.page(),
-          _Screen.search.page(),
-          _Screen.result.page(pathParams: {'q': 'dart'}),
-        ])
+        app.shell.page(
+          children: [
+            _Screen.feed.page(),
+            _Screen.search.page(),
+            _Screen.result.page(pathParams: {'q': 'dart'}),
+          ],
+        ),
       ]);
       expect(_tabIndex(tester), 0);
     });
@@ -522,10 +589,13 @@ void main() {
 
       final query = {'lang': 'en'};
       expect(router.delegate.currentConfiguration, [
-        app.shell.page(queryParams: query, children: [
-          _Screen.feed.page(queryParams: query),
-          _Screen.post.page(pathParams: {'id': '1'}, queryParams: query),
-        ])
+        app.shell.page(
+          queryParams: query,
+          children: [
+            _Screen.feed.page(queryParams: query),
+            _Screen.post.page(pathParams: {'id': '1'}, queryParams: query),
+          ],
+        ),
       ]);
       expect(router.delegate.currentUri.toString(), '/shop/!feed/post/1?lang=en');
     });
@@ -567,10 +637,12 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(router.delegate.currentConfiguration, [
-        app.shell.page(children: [
-          _Screen.feed.page(),
-          _Screen.post.page(pathParams: {'id': '1'}),
-        ])
+        app.shell.page(
+          children: [
+            _Screen.feed.page(),
+            _Screen.post.page(pathParams: {'id': '1'}),
+          ],
+        ),
       ]);
       expect(router.delegate.currentUri.toString(), '/shop/!feed/post/1');
       expect(find.text('Post 1'), findsOneWidget);
@@ -611,8 +683,9 @@ void main() {
       expect(find.text('Home screen'), findsOneWidget);
     });
 
-    testWidgets('system back at the root of a non-first tab leaves the shell, it does not select the first tab',
-        (tester) async {
+    testWidgets('system back at the root of a non-first tab leaves the shell, it does not select the first tab', (
+      tester,
+    ) async {
       final app = _ShopApp();
       final router = await _pump(tester, app.routes);
       await tester.tap(find.text('Open shop'));
@@ -664,10 +737,12 @@ void main() {
       await _openLink(tester, '/shop/!search/post/5');
 
       expect(router.delegate.currentConfiguration, [
-        app.shell.page(children: [
-          _Screen.search.page(),
-          _Screen.post.page(pathParams: {'id': '5'}),
-        ])
+        app.shell.page(
+          children: [
+            _Screen.search.page(),
+            _Screen.post.page(pathParams: {'id': '5'}),
+          ],
+        ),
       ]);
       expect(router.delegate.currentUri.toString(), '/shop/!search/post/5');
       expect(_tabIndex(tester), 1);
@@ -707,7 +782,7 @@ void main() {
 
       await _openLink(tester, '/shop/!profile');
       expect(router.delegate.currentConfiguration, [
-        app.shell.page(children: [_Screen.profile.page()])
+        app.shell.page(children: [_Screen.profile.page()]),
       ]);
       expect(_tabIndex(tester), 2);
     });
@@ -718,10 +793,12 @@ void main() {
       final app = _ShopApp();
       final router = await _pump(tester, app.routes, url: '/shop');
       final next = [
-        app.shell.page(children: [
-          _Screen.search.page(),
-          _Screen.result.page(pathParams: {'q': 'flutter'}),
-        ])
+        app.shell.page(
+          children: [
+            _Screen.search.page(),
+            _Screen.result.page(pathParams: {'q': 'flutter'}),
+          ],
+        ),
       ];
 
       HelmRouter.replaceAll(_context(tester), next);
@@ -733,8 +810,9 @@ void main() {
       expect(find.text('Result flutter'), findsOneWidget);
     });
 
-    testWidgets('an empty shell page is filled with the initial tab, also while the shell stays mounted',
-        (tester) async {
+    testWidgets('an empty shell page is filled with the initial tab, also while the shell stays mounted', (
+      tester,
+    ) async {
       final app = _ShopApp();
       final router = await _pump(tester, app.routes, url: '/shop/!search');
 
@@ -743,7 +821,7 @@ void main() {
 
       // The same state gives the same tab, whatever tab was selected before.
       expect(router.delegate.currentConfiguration, [
-        app.shell.page(children: [_Screen.feed.page()])
+        app.shell.page(children: [_Screen.feed.page()]),
       ]);
       expect(_tabIndex(tester), 0);
     });
@@ -758,7 +836,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(router.delegate.currentConfiguration, [
-        app.shell.page(children: [_Screen.feed.page()])
+        app.shell.page(children: [_Screen.feed.page()]),
       ]);
       expect(_tabIndex(tester), 0);
     });
@@ -774,10 +852,13 @@ void main() {
 
       final query = {'sort': 'asc'};
       expect(router.delegate.currentConfiguration, [
-        app.shell.page(queryParams: query, children: [
-          _Screen.search.page(queryParams: query),
-          _Screen.result.page(pathParams: {'q': 'dart'}, queryParams: query),
-        ])
+        app.shell.page(
+          queryParams: query,
+          children: [
+            _Screen.search.page(queryParams: query),
+            _Screen.result.page(pathParams: {'q': 'dart'}, queryParams: query),
+          ],
+        ),
       ]);
       expect(router.delegate.currentUri.toString(), '/shop/!search/results/dart?sort=asc');
       expect(find.text('Result dart'), findsOneWidget);
@@ -804,7 +885,10 @@ void main() {
 
       final query = {'lang': 'en'};
       expect(router.delegate.currentConfiguration, [
-        app.shell.page(queryParams: query, children: [_Screen.feed.page(queryParams: query)])
+        app.shell.page(
+          queryParams: query,
+          children: [_Screen.feed.page(queryParams: query)],
+        ),
       ]);
     });
 
@@ -821,13 +905,17 @@ void main() {
 
       final query = {'lang': 'de'};
       expect(router.delegate.currentConfiguration, [
-        app.shell.page(queryParams: query, children: [_Screen.feed.page(queryParams: query)])
+        app.shell.page(
+          queryParams: query,
+          children: [_Screen.feed.page(queryParams: query)],
+        ),
       ]);
       expect(router.delegate.currentUri.toString(), '/shop/!feed?lang=de');
     });
 
-    testWidgets('a cached tab stack drops the query params that were removed while the tab was inactive',
-        (tester) async {
+    testWidgets('a cached tab stack drops the query params that were removed while the tab was inactive', (
+      tester,
+    ) async {
       final app = _ShopApp();
       final router = await _pump(tester, app.routes, url: '/shop/!feed?lang=en&sort=new');
       await tester.tap(find.text('tab search'));
@@ -841,7 +929,10 @@ void main() {
 
       final query = {'sort': 'new'};
       expect(router.delegate.currentConfiguration, [
-        app.shell.page(queryParams: query, children: [_Screen.feed.page(queryParams: query)])
+        app.shell.page(
+          queryParams: query,
+          children: [_Screen.feed.page(queryParams: query)],
+        ),
       ]);
       expect(router.delegate.currentUri.toString(), '/shop/!feed?sort=new');
     });
@@ -855,7 +946,10 @@ void main() {
 
       final query = {'lang': 'en'};
       expect(router.delegate.currentConfiguration, [
-        app.shell.page(queryParams: query, children: [_Screen.search.page(queryParams: query)])
+        app.shell.page(
+          queryParams: query,
+          children: [_Screen.search.page(queryParams: query)],
+        ),
       ]);
     });
   });
@@ -868,11 +962,15 @@ void main() {
       final router = await _pump(tester, app.routes, url: '/shop/!host/!step/a');
 
       expect(router.delegate.currentConfiguration, [
-        app.shell.page(children: [
-          _Screen.host.page(children: [
-            _Screen.step.page(pathParams: {'s': 'a'})
-          ])
-        ])
+        app.shell.page(
+          children: [
+            _Screen.host.page(
+              children: [
+                _Screen.step.page(pathParams: {'s': 'a'}),
+              ],
+            ),
+          ],
+        ),
       ]);
       expect(router.delegate.currentUri.toString(), '/shop/!host/!step/a');
       expect(_tabIndex(tester), 1);
@@ -893,11 +991,15 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(router.delegate.currentConfiguration, [
-        app.shell.page(children: [
-          _Screen.host.page(children: [
-            _Screen.step.page(pathParams: {'s': 'a'})
-          ])
-        ])
+        app.shell.page(
+          children: [
+            _Screen.host.page(
+              children: [
+                _Screen.step.page(pathParams: {'s': 'a'}),
+              ],
+            ),
+          ],
+        ),
       ]);
       expect(router.delegate.currentUri.toString(), '/shop/!host/!step/a');
       expect(find.text('Step a'), findsOneWidget);
@@ -974,9 +1076,11 @@ void main() {
       final router = await _pump(tester, app.routes, url: '/shop/!section/!saved');
 
       expect(router.delegate.currentConfiguration, [
-        app.shell.page(children: [
-          _Screen.section.page(children: [_Screen.saved.page()])
-        ])
+        app.shell.page(
+          children: [
+            _Screen.section.page(children: [_Screen.saved.page()]),
+          ],
+        ),
       ]);
       expect(router.delegate.currentUri.toString(), '/shop/!section/!saved');
       expect(_tabIndex(tester), 1);
@@ -994,9 +1098,11 @@ void main() {
       final router = await _pump(tester, app.routes, url: '/shop/!section');
 
       expect(router.delegate.currentConfiguration, [
-        app.shell.page(children: [
-          _Screen.section.page(children: [_Screen.recent.page()])
-        ])
+        app.shell.page(
+          children: [
+            _Screen.section.page(children: [_Screen.recent.page()]),
+          ],
+        ),
       ]);
       expect(router.delegate.currentUri.toString(), '/shop/!section/!recent');
       expect(_subTabIndex(tester), 0);
@@ -1071,9 +1177,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(router.delegate.currentConfiguration, [
-        app.shell.page(children: [
-          _Screen.section.page(children: [_Screen.recent.page()])
-        ])
+        app.shell.page(
+          children: [
+            _Screen.section.page(children: [_Screen.recent.page()]),
+          ],
+        ),
       ]);
       expect(_tabIndex(tester), 1);
     });
@@ -1083,10 +1191,12 @@ void main() {
     testWidgets('observersBuilder is called once per tab and each observer sees only its tab', (tester) async {
       final built = <int>[];
       final logs = <int, _Log>{};
-      final app = _ShopApp(observersBuilder: (index) {
-        built.add(index);
-        return [logs[index] = _Log()];
-      });
+      final app = _ShopApp(
+        observersBuilder: (index) {
+          built.add(index);
+          return [logs[index] = _Log()];
+        },
+      );
       await _pump(tester, app.routes, url: '/shop');
       expect(built, [0]);
       expect(logs[0]!.pushed, ['/feed']);
@@ -1214,80 +1324,87 @@ enum _Screen with Routable {
 
   @override
   String get path => switch (this) {
-        feed => '/feed',
-        search => '/search',
-        result => '/search/results/{q}',
-        post => '/post/{id}',
-        profile => '/profile',
-        promo => '/promo',
-        host => '/host',
-        step => '/step/{s}',
-        section => '/section',
-        recent => '/recent',
-        saved => '/saved',
-      };
+    feed => '/feed',
+    search => '/search',
+    result => '/search/results/{q}',
+    post => '/post/{id}',
+    profile => '/profile',
+    promo => '/promo',
+    host => '/host',
+    step => '/step/{s}',
+    section => '/section',
+    recent => '/recent',
+    saved => '/saved',
+  };
 
   @override
   Widget builder(Map<String, String> pathParams, Map<String, String> queryParams) => switch (this) {
-        feed => const _View(
-            title: 'Feed screen',
-            children: [
-              _Counter('Feed count'),
-              _PushButton('Open post 1', _Screen.post, pathParams: {'id': '1'}),
+    feed => const _View(
+      title: 'Feed screen',
+      children: [
+        _Counter('Feed count'),
+        _PushButton('Open post 1', _Screen.post, pathParams: {'id': '1'}),
+      ],
+    ),
+    search => const _View(
+      title: 'Search screen',
+      children: [
+        _Counter('Search count'),
+        _PushButton('Open result', _Screen.result, pathParams: {'q': 'dart'}),
+      ],
+    ),
+    result => _View(title: 'Result ${pathParams['q']}'),
+    post => _View(
+      title: 'Post ${pathParams['id']}',
+      children: [
+        _PushButton('Next post', _Screen.post, pathParams: {'id': '${int.parse(pathParams['id']!) + 1}'}),
+        const _PushButton('Cover shop', _Screen.promo, rootNavigator: true),
+      ],
+    ),
+    profile => const _View(title: 'Profile screen'),
+    promo => const _View(title: 'Promo screen'),
+    host => NestedNavigator(
+      initialState: [
+        _Screen.step.page(pathParams: const {'s': 'a'}),
+      ],
+      builder: (context, child) => Column(
+        children: [
+          const Text('Host screen'),
+          Expanded(child: child),
+        ],
+      ),
+    ),
+    step => _View(
+      title: 'Step ${pathParams['s']}',
+      children: [
+        _PushButton('Next step', _Screen.step, pathParams: {'s': pathParams['s'] == 'a' ? 'b' : 'c'}),
+      ],
+    ),
+    section => NestedTabsNavigator(
+      tabs: const [_Screen.recent, _Screen.saved],
+      builder: (context, child, index, onTap) => Column(
+        children: [
+          const Text('Section screen'),
+          Expanded(child: child),
+          BottomNavigationBar(
+            currentIndex: index,
+            onTap: onTap,
+            items: const [
+              BottomNavigationBarItem(icon: Icon(Icons.history), label: 'sub recent'),
+              BottomNavigationBarItem(icon: Icon(Icons.bookmark), label: 'sub saved'),
             ],
           ),
-        search => const _View(
-            title: 'Search screen',
-            children: [
-              _Counter('Search count'),
-              _PushButton('Open result', _Screen.result, pathParams: {'q': 'dart'}),
-            ],
-          ),
-        result => _View(title: 'Result ${pathParams['q']}'),
-        post => _View(
-            title: 'Post ${pathParams['id']}',
-            children: [
-              _PushButton('Next post', _Screen.post, pathParams: {'id': '${int.parse(pathParams['id']!) + 1}'}),
-              const _PushButton('Cover shop', _Screen.promo, rootNavigator: true),
-            ],
-          ),
-        profile => const _View(title: 'Profile screen'),
-        promo => const _View(title: 'Promo screen'),
-        host => NestedNavigator(
-            initialState: [
-              _Screen.step.page(pathParams: const {'s': 'a'})
-            ],
-            builder: (context, child) => Column(children: [const Text('Host screen'), Expanded(child: child)]),
-          ),
-        step => _View(
-            title: 'Step ${pathParams['s']}',
-            children: [
-              _PushButton('Next step', _Screen.step, pathParams: {'s': pathParams['s'] == 'a' ? 'b' : 'c'}),
-            ],
-          ),
-        section => NestedTabsNavigator(
-            tabs: const [_Screen.recent, _Screen.saved],
-            builder: (context, child, index, onTap) => Column(children: [
-              const Text('Section screen'),
-              Expanded(child: child),
-              BottomNavigationBar(
-                currentIndex: index,
-                onTap: onTap,
-                items: const [
-                  BottomNavigationBarItem(icon: Icon(Icons.history), label: 'sub recent'),
-                  BottomNavigationBarItem(icon: Icon(Icons.bookmark), label: 'sub saved'),
-                ],
-              ),
-            ]),
-          ),
-        recent => const _View(
-            title: 'Recent screen',
-            children: [
-              _PushButton('Open recent post', _Screen.post, pathParams: {'id': '7'})
-            ],
-          ),
-        saved => const _View(title: 'Saved screen'),
-      };
+        ],
+      ),
+    ),
+    recent => const _View(
+      title: 'Recent screen',
+      children: [
+        _PushButton('Open recent post', _Screen.post, pathParams: {'id': '7'}),
+      ],
+    ),
+    saved => const _View(title: 'Saved screen'),
+  };
 }
 
 /// The home route, the shell route and all routes of one test app.
@@ -1303,7 +1420,7 @@ class _ShopApp {
   }) {
     shell = _Route(
       '/shop',
-      (_, __) => NestedTabsNavigator(
+      (_, _) => NestedTabsNavigator(
         tabs: tabs,
         initialTab: initialTab,
         initialState: initialState,
@@ -1324,7 +1441,7 @@ class _ShopApp {
         ),
       ),
     );
-    home = _Route('/', (_, __) => _View(title: 'Home screen', children: [_PushButton('Open shop', shell)]));
+    home = _Route('/', (_, _) => _View(title: 'Home screen', children: [_PushButton('Open shop', shell)]));
   }
 
   late final _Route shell;
@@ -1352,7 +1469,10 @@ class _View extends StatelessWidget {
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: Text(title)), body: Column(children: children));
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(title)),
+    body: Column(children: children),
+  );
 }
 
 class _PushButton extends StatelessWidget {
@@ -1365,9 +1485,9 @@ class _PushButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => TextButton(
-        onPressed: () => HelmRouter.push(context, route, pathParams: pathParams, rootNavigator: rootNavigator),
-        child: Text(label),
-      );
+    onPressed: () => HelmRouter.push(context, route, pathParams: pathParams, rootNavigator: rootNavigator),
+    child: Text(label),
+  );
 }
 
 /// A tap counter that keeps its value in its State.
@@ -1430,7 +1550,7 @@ class _RestorableAppState extends State<_RestorableApp> {
   late final HelmRouter router = HelmRouter(
     routes: widget.app.routes,
     guards: [
-      (pages) => pages.first.route == widget.app.home ? pages : [widget.app.home.page(), ...pages]
+      (pages) => pages.first.route == widget.app.home ? pages : [widget.app.home.page(), ...pages],
     ],
     enableLogs: false,
   );
@@ -1478,9 +1598,9 @@ Future<HelmRouter> _pump(
 
 /// Page names of each onstage Navigator, root first. Inactive tabs and covered pages are offstage.
 List<List<String?>> _navigators(WidgetTester tester) => [
-      for (final navigator in tester.widgetList<Navigator>(find.byType(Navigator)))
-        [for (final page in navigator.pages) page.name],
-    ];
+  for (final navigator in tester.widgetList<Navigator>(find.byType(Navigator)))
+    [for (final page in navigator.pages) page.name],
+];
 
 /// The selected index of the outer tab bar.
 int _tabIndex(WidgetTester tester) => tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex;
@@ -1494,8 +1614,9 @@ BuildContext _context(WidgetTester tester) => tester.element(find.byType(Navigat
 
 /// Sends a link to the running app, like the platform does.
 Future<void> _openLink(WidgetTester tester, String url) async {
-  final message =
-      SystemChannels.navigation.codec.encodeMethodCall(MethodCall('pushRouteInformation', {'location': url}));
+  final message = SystemChannels.navigation.codec.encodeMethodCall(
+    MethodCall('pushRouteInformation', {'location': url}),
+  );
   await tester.binding.defaultBinaryMessenger.handlePlatformMessage('flutter/navigation', message, (_) {});
   await tester.pumpAndSettle();
 }

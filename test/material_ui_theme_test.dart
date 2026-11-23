@@ -17,23 +17,25 @@ enum _R with Routable {
 
   @override
   Widget builder(Map<String, String> pathParams, Map<String, String> queryParams) => switch (this) {
-        home => const Scaffold(body: Text('Home')),
-        sheet => const SizedBox(height: 200, child: Text('Sheet')),
-        dialog => const Dialog(child: Text('Dialog')),
-      };
+    home => const Scaffold(body: Text('Home')),
+    sheet => const SizedBox(height: 200, child: Text('Sheet')),
+    dialog => const Dialog(child: Text('Dialog')),
+  };
 }
 
 const _color = Color(0xFF123456);
 
 Future<void> _push(WidgetTester tester, _R route) async {
   tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.navigation, (call) async => null);
-  await tester.pumpWidget(MaterialApp.router(
-    theme: ThemeData(
-      bottomSheetTheme: const BottomSheetThemeData(backgroundColor: _color),
-      dialogTheme: const DialogThemeData(backgroundColor: _color),
+  await tester.pumpWidget(
+    MaterialApp.router(
+      theme: ThemeData(
+        bottomSheetTheme: const BottomSheetThemeData(backgroundColor: _color),
+        dialogTheme: const DialogThemeData(backgroundColor: _color),
+      ),
+      routerConfig: HelmRouter(routes: _R.values, enableLogs: false),
     ),
-    routerConfig: HelmRouter(routes: _R.values, enableLogs: false),
-  ));
+  );
   await tester.pumpAndSettle();
   HelmRouter.push(tester.element(find.text('Home')), route);
   await tester.pumpAndSettle();

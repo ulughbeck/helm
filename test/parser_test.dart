@@ -38,9 +38,11 @@ void main() {
 
     test('state with a sibling route after a nested stack', () {
       final state = [
-        _ParserRoutes.shop.page(children: [
-          _ParserRoutes.category.page(pathParams: {'cid': 'laptops'})
-        ]),
+        _ParserRoutes.shop.page(
+          children: [
+            _ParserRoutes.category.page(pathParams: {'cid': 'laptops'}),
+          ],
+        ),
         _ParserRoutes.settings.page(),
       ];
 
@@ -51,7 +53,7 @@ void main() {
 
     test('path params with reserved characters', () {
       final state = [
-        _ParserRoutes.category.page(pathParams: {'cid': 'a b/c!d~'})
+        _ParserRoutes.category.page(pathParams: {'cid': 'a b/c!d~'}),
       ];
 
       final uri = parser.restoreUri(state)!;
@@ -84,7 +86,7 @@ void main() {
 
     test('values with separator characters are encoded', () {
       final state = [
-        _ParserRoutes.mapPoint.page(pathParams: {'lat': 'a,b', 'lng': '@', 'zoom': '1z'})
+        _ParserRoutes.mapPoint.page(pathParams: {'lat': 'a,b', 'lng': '@', 'zoom': '1z'}),
       ];
       final uri = parser.restoreUri(state)!;
       expect(uri.path, '/map/@a%2Cb,%40,1zz');
@@ -152,6 +154,71 @@ void main() {
       final pages = parser.parseUri(Uri.parse('/settings?q=a%3Fb'));
       expect(pages.single.queryParams, {'q': 'a?b'});
     });
+
+    test('child query params win over parent query params in restoreUri', () {
+      final state = [
+        _ParserRoutes.shop.page(
+          queryParams: const {'tab': 'parent', 'keep': '1'},
+          children: [
+            _ParserRoutes.settings.page(queryParams: const {'tab': 'child'}),
+          ],
+        ),
+      ];
+
+      final restored = parser.restoreUri(state)!;
+      expect(restored.queryParameters, {'tab': 'child', 'keep': '1'});
+    });
+
+    test('prefix elision only applies to actual trie parents', () {
+      final user = _PathRoute('/users/{id}');
+      final settings = _PathRoute('/users/settings/profile');
+      final customParser = HelmRouteParser([user, settings]);
+      final state = [
+        user.page(pathParams: const {'id': 'settings'}),
+        settings.page(),
+      ];
+
+      final restored = customParser.restoreUri(state)!;
+      expect(restored.path, '/users/settings/users/settings/profile');
+      expect(customParser.parseUri(restored), state);
+    });
+
+    test('shared trie parent is not duplicated when parsing back a non-elided sibling branch', () {
+      final users = _PathRoute('/users');
+      final user = _PathRoute('/users/{id}');
+      final profile = _PathRoute('/users/settings/profile');
+      final customParser = HelmRouteParser([users, user, profile]);
+      final state = [
+        users.page(),
+        user.page(pathParams: const {'id': 'settings'}),
+        profile.page(),
+      ];
+
+      final restored = customParser.restoreUri(state)!;
+      expect(restored.path, '/users/settings/users/settings/profile');
+      expect(customParser.parseUri(restored), state);
+    });
+
+    test('prefix elision works for registered pattern parents and skips unregistered ones', () {
+      final map = _PathRoute('/map/@{lat},{lng}');
+      final mapInfo = _PathRoute('/map/@{lat},{lng}/info');
+      final registeredParser = HelmRouteParser([map, mapInfo]);
+      final state = [
+        map.page(pathParams: const {'lat': '1', 'lng': '2'}),
+        mapInfo.page(pathParams: const {'lat': '1', 'lng': '2'}),
+      ];
+      final restored = registeredParser.restoreUri(state)!;
+      expect(restored.path, '/map/@1,2/info');
+      expect(registeredParser.parseUri(restored), state);
+
+      final unregisteredParent = _PathRoute('/map');
+      final onlyChildParser = HelmRouteParser([mapInfo]);
+      final withUnregistered = [
+        unregisteredParent.page(),
+        mapInfo.page(pathParams: const {'lat': '1', 'lng': '2'}),
+      ];
+      expect(onlyChildParser.restoreUri(withUnregistered)!.path, '/map/map/@1,2/info');
+    });
   });
 
   group('HelmRouteParser malformed grammar', () {
@@ -173,9 +240,11 @@ void main() {
 
   group('NavigationState helpers', () {
     final deep = [
-      _ParserRoutes.root.page(children: [
-        _ParserRoutes.shop.page(children: [_ParserRoutes.settings.page(), _ParserRoutes.products.page()]),
-      ]),
+      _ParserRoutes.root.page(
+        children: [
+          _ParserRoutes.shop.page(children: [_ParserRoutes.settings.page(), _ParserRoutes.products.page()]),
+        ],
+      ),
     ];
 
     test('removeAllByRoute removes pages two levels deep', () {
@@ -216,21 +285,21 @@ enum _ParserRoutes with Routable {
 
   @override
   String get path => switch (this) {
-        _ParserRoutes.categoryPoint => '/category/@{x},{y}',
-        _ParserRoutes.place => '/@{a},{b}',
-        _ParserRoutes.map => '/map',
-        _ParserRoutes.mapPoint => '/map/@{lat},{lng},{zoom}z',
-        _ParserRoutes.mapInfo => '/map/@{lat},{lng},{zoom}z/info',
-        _ParserRoutes.root => '/',
-        _ParserRoutes.shop => '/shop',
-        _ParserRoutes.categories => '/categories',
-        _ParserRoutes.category => '/category/{cid}',
-        _ParserRoutes.items => '/category/{cid}/items',
-        _ParserRoutes.item => '/category/{cid}/items/{iid}',
-        _ParserRoutes.settings => '/settings',
-        _ParserRoutes.products => '/products',
-        _ParserRoutes.product => '/products/{pid+}',
-      };
+    _ParserRoutes.categoryPoint => '/category/@{x},{y}',
+    _ParserRoutes.place => '/@{a},{b}',
+    _ParserRoutes.map => '/map',
+    _ParserRoutes.mapPoint => '/map/@{lat},{lng},{zoom}z',
+    _ParserRoutes.mapInfo => '/map/@{lat},{lng},{zoom}z/info',
+    _ParserRoutes.root => '/',
+    _ParserRoutes.shop => '/shop',
+    _ParserRoutes.categories => '/categories',
+    _ParserRoutes.category => '/category/{cid}',
+    _ParserRoutes.items => '/category/{cid}/items',
+    _ParserRoutes.item => '/category/{cid}/items/{iid}',
+    _ParserRoutes.settings => '/settings',
+    _ParserRoutes.products => '/products',
+    _ParserRoutes.product => '/products/{pid+}',
+  };
 
   @override
   Widget builder(Map<String, String> pathParams, Map<String, String> queryParams) => const SizedBox.shrink();

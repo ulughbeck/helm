@@ -6,7 +6,7 @@ import 'route.dart';
 typedef NavigationState = List<HelmPage>;
 
 /// One entry of the navigation state. It is an immutable value: two pages with equal
-/// route, params, and children are equal.
+/// route, params, children, and key are equal.
 @immutable
 class HelmPage {
   HelmPage({
@@ -14,10 +14,11 @@ class HelmPage {
     Map<String, String> pathParams = const {},
     Map<String, String> queryParams = const {},
     NavigationState? children,
-  })  : pathParams = Map.unmodifiable(pathParams),
-        queryParams = Map.unmodifiable(queryParams),
-        children = children == null ? null : List.unmodifiable(children),
-        name = route.restorePath(pathParams);
+    this.key,
+  }) : pathParams = Map.unmodifiable(pathParams),
+       queryParams = Map.unmodifiable(queryParams),
+       children = children == null ? null : List.unmodifiable(children),
+       name = route.restorePath(pathParams);
 
   final Routable route;
   final Map<String, String> pathParams;
@@ -30,15 +31,25 @@ class HelmPage {
   /// The route path with path params filled in, for example `/products/123`.
   final String name;
 
+  /// Identity of the Flutter page. A page with the same key keeps its route and widget state.
+  ///
+  /// Null gives a key from the route, [name], and how many unkeyed pages with that name are below
+  /// it in the stack. Set a key to tell apart pages with the same name, for example when one is
+  /// removed from the middle of the stack. Explicit keys must be unique per route within each
+  /// stack. URLs do not hold keys, so pages parsed from a URL have a null key;
+  /// `setNewRoutePath` preserves existing keys for matching pages in the current stack.
+  final LocalKey? key;
+
   HelmPage copyWith({Map<String, String>? pathParams, Map<String, String>? queryParams}) => HelmPage(
-        route: route,
-        pathParams: pathParams ?? this.pathParams,
-        queryParams: queryParams ?? this.queryParams,
-        children: children,
-      );
+    route: route,
+    pathParams: pathParams ?? this.pathParams,
+    queryParams: queryParams ?? this.queryParams,
+    children: children,
+    key: key,
+  );
 
   HelmPage withChildren(NavigationState? children) =>
-      HelmPage(route: route, pathParams: pathParams, queryParams: queryParams, children: children);
+      HelmPage(route: route, pathParams: pathParams, queryParams: queryParams, children: children, key: key);
 
   @override
   bool operator ==(Object other) =>
@@ -47,15 +58,17 @@ class HelmPage {
           other.route == route &&
           mapEquals(other.pathParams, pathParams) &&
           mapEquals(other.queryParams, queryParams) &&
-          listEquals(other.children, children);
+          listEquals(other.children, children) &&
+          other.key == key;
 
   @override
   int get hashCode => Object.hash(
-        route,
-        _mapHash(pathParams),
-        _mapHash(queryParams),
-        children == null ? null : Object.hashAll(children!),
-      );
+    route,
+    _mapHash(pathParams),
+    _mapHash(queryParams),
+    children == null ? null : Object.hashAll(children!),
+    key,
+  );
 
   @override
   String toString() => 'HelmPage($name)';
@@ -85,6 +98,14 @@ extension HelmNavigationState on NavigationState {
   NavigationState removeAllByRoute(Routable route, {bool recursive = false}) => recursive
       ? mapPages((page) => page.route == route ? null : page)
       : updateDeepest((stack) => stack.where((page) => page.route != route).toList());
+
+  /// Visits every page in pre-order (parent before its children).
+  void visitPages(void Function(HelmPage page) visit) {
+    for (final page in this) {
+      visit(page);
+      page.children?.visitPages(visit);
+    }
+  }
 
   /// Applies [transform] to every page, children first. Return null to remove a page.
   ///
@@ -173,8 +194,9 @@ void _writePages(StringBuffer buffer, NavigationState pages, String parentPrefix
     final hasChildren = children != null && children.isNotEmpty;
     final params = {...page.pathParams, ...page.queryParams};
     final paramsString = params.isEmpty ? '' : ' {${params.entries.map((e) => '${e.key}: ${e.value}').join(', ')}}';
+    final keyString = page.key == null ? '' : ' ${page.key}';
     final markers = (hasChildren ? ' (nested navigator)' : '') + (isFirst ? ' (root)' : '');
-    buffer.writeln('$parentPrefix$prefix${page.name}$paramsString$markers');
+    buffer.writeln('$parentPrefix$prefix${page.name}$keyString$paramsString$markers');
     if (hasChildren) _writePages(buffer, children, parentPrefix + (isLast ? '  ' : '│ '));
   }
 }

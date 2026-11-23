@@ -98,8 +98,9 @@ class HelmRouteParser {
       final template = _templates[route]!;
       final values = [for (var k = i; k < match.end; k++) template[k - i].valuesOf(segments[k])];
       final params = _paramsFromValues(route, values);
+      final existing = {for (final draft in out) draft.page.name};
       out
-        ..addAll(parentPagesFor(route, pathParams: params).map(_Draft.new))
+        ..addAll(parentPagesFor(route, pathParams: params).where((p) => !existing.contains(p.name)).map(_Draft.new))
         ..add(_Draft(route.page(pathParams: params)));
       i = match.end;
 
@@ -150,10 +151,7 @@ class HelmRouteParser {
     if (path.isEmpty) path = '/';
 
     final query = <String, String>{};
-    pages.mapPages((page) {
-      query.addAll(page.queryParams);
-      return page;
-    });
+    pages.visitPages((page) => query.addAll(page.queryParams));
     return Uri(path: path, queryParameters: query.isEmpty ? null : query);
   }
 
@@ -161,7 +159,7 @@ class HelmRouteParser {
   /// next part form the rise operator `!/`.
   String _writeStack(NavigationState pages) {
     final out = StringBuffer();
-    String? prefix;
+    ({Routable route, String path})? prefix;
     for (var i = 0; i < pages.length; i++) {
       final page = pages[i];
       final previous = i == 0 ? null : pages[i - 1];
@@ -176,13 +174,16 @@ class HelmRouteParser {
       } else {
         if (openSequence) out.write('/~');
         final path = page.route.restorePath(page.pathParams, encode: true);
-        if (prefix != null && prefix != '/' && path.startsWith('$prefix/')) {
+        if (prefix != null &&
+            prefix.path != '/' &&
+            path.startsWith('${prefix.path}/') &&
+            _isTrieParent(prefix.route, page.route)) {
           // The parser adds the parent page again, so write only the extra segments.
-          out.write(path.substring(prefix.length));
+          out.write(path.substring(prefix.path.length));
         } else if (path != '/') {
           out.write(path);
         }
-        prefix = arbitraryParam == null ? path : null;
+        prefix = arbitraryParam == null ? (route: page.route, path: path) : null;
       }
 
       if (_hasChildren(page)) {
@@ -198,6 +199,24 @@ class HelmRouteParser {
     return out.toString();
   }
 
+  bool _isTrieParent(Routable parent, Routable child) {
+    final parentTemplate = _templates[parent];
+    final childTemplate = _templates[child];
+    if (parentTemplate == null || childTemplate == null) return false;
+    if (parentTemplate.isEmpty || parentTemplate.length >= childTemplate.length) return false;
+    var node = _root;
+    for (var i = 0; i < parentTemplate.length; i++) {
+      final next = switch (childTemplate[i]) {
+        _Static(:final text) => node.children[text],
+        _Param() => node.param,
+        _Pattern(:final shape) => node.patterns[shape]?.node,
+      };
+      if (next == null) return false;
+      node = next;
+    }
+    return node.route == parent;
+  }
+
   bool _hasChildren(HelmPage page) => page.children?.isNotEmpty ?? false;
 
   // TRIE
@@ -211,6 +230,11 @@ class HelmRouteParser {
         _Param() => node.param ??= _TrieNode(),
         _Pattern(:final shape) => node.patterns.putIfAbsent(shape, () => (pattern: segment, node: _TrieNode())).node,
       };
+    }
+    if (node.route != null) {
+      throw ArgumentError(
+        'Route "${route.path}" conflicts with "${node.route!.path}": both match the same URL pattern.',
+      );
     }
     node.route = route;
   }
@@ -323,19 +347,17 @@ const _encodedValueChars = r"A-Za-z0-9\-_.~*'()%";
 final _literal = RegExp(r"^[A-Za-z0-9\-._~$&'()*+,;=:@]*$");
 final _separator = RegExp('[^$_encodedValueChars]');
 
-final _paramToken = RegExp(r'\{(\w+)\+?\}');
-
 List<_Segment> _parseTemplate(String path) => [
-      for (final segment in path.split('/'))
-        if (segment.isNotEmpty) _Segment.parse(segment),
-    ];
+  for (final segment in path.split('/'))
+    if (segment.isNotEmpty) _Segment.parse(segment),
+];
 
 /// One segment of a route path template.
 sealed class _Segment {
   const _Segment();
 
   factory _Segment.parse(String segment) {
-    final params = _paramToken.allMatches(segment).toList();
+    final params = paramRegex.allMatches(segment).toList();
     if (params.isEmpty) return _Static(segment);
     if (params.length == 1 && params.single.group(0) == segment) return _Param(params.single.group(1)!);
     return _Pattern.parse(segment, params);
@@ -383,7 +405,7 @@ class _Pattern extends _Segment {
     if (params.any((param) => param.group(0)!.endsWith('+}'))) {
       throw ArgumentError('A "{name+}" param must be a whole path segment: "$segment"');
     }
-    final shape = segment.replaceAll(_paramToken, '{}');
+    final shape = segment.replaceAll(paramRegex, '{}');
     final literals = shape.split('{}');
     if (!literals.every(_literal.hasMatch)) {
       throw ArgumentError('Path segment "$segment" can use only letters, digits and "-._~\$&\'()*+,;=:@" as text');
@@ -391,7 +413,8 @@ class _Pattern extends _Segment {
     for (var i = 1; i < literals.length - 1; i++) {
       if (!_separator.hasMatch(literals[i])) {
         throw ArgumentError(
-            'Params in "$segment" need a separator with one of "\$&+,;=:@" between them, for example "{a},{b}"');
+          'Params in "$segment" need a separator with one of "\$&+,;=:@" between them, for example "{a},{b}"',
+        );
       }
     }
     final source = literals.map(RegExp.escape).join('([$_encodedValueChars]+)');
